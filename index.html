@@ -235,6 +235,16 @@ a.l:hover { border-bottom-color: var(--link); }
 .ue-tasten button { padding: 6px 2px; border-radius: 10px; border: 1px solid var(--seite-rand); background: var(--seite-box); color: var(--seite-text); cursor: pointer; }
 .ue-tasten button span { display: block; font-size: 26px; line-height: 1.2; }
 .ue-tasten button small { display: block; font-family: system-ui, sans-serif; font-size: 11px; color: var(--seite-text2); letter-spacing: 0; }
+
+/* ===== Familie ===== */
+.fam-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.fam-reihe small { width: 100%; color: var(--seite-text2); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.fam-p { display: inline-block; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--seite-rand); background: var(--seite-box); color: var(--seite-text); font-size: 15px; text-decoration: none; }
+.fam-p.mit { border-color: var(--akzent); font-weight: bold; }
+.fam-p.ich { background: var(--seite-text); color: var(--seite); font-weight: bold; }
+.fam-und { color: #b0503c; }
+.fam-linie { width: 2px; height: 14px; background: var(--seite-rand); margin: 4px 0 0 22px; }
+.baum .person.hl { outline: 3px solid #d9a521; box-shadow: 0 0 0 6px rgba(217,165,33,.25); }
 </style>
 </head>
 <body>
@@ -263,10 +273,11 @@ a.l:hover { border-bottom-color: var(--link); }
 <script src="data-mehr.js"></script>
 <script src="data-figuren.js"></script>
 <script src="data-welt.js"></script>
+<script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.5";
+const VERSION = "0.7";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -301,6 +312,30 @@ function mehrLesen(s) {
     ["Wikipedia", "https://de.wikipedia.org/w/index.php?search=" + de]
   ];
   return `<div class="abschnitt"><b>📚 Mehr lesen</b>${links.map(([n, u]) => `<a class="l" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}</div>`;
+}
+
+// ===== Familie: Eltern, Partner, Kinder und Link zum Stammbaum =====
+let BAUM_HL = "";
+// In welchem grossen Stammbaum kommt die Person vor? (per Seiten-id oder gleichem Namen)
+function findeImBaum(s) {
+  const name = s.titel.replace(/\s*\(.*\)/, "");
+  const suche = (p) => p && (p.ref === s.id || (!p.luecke && p.name && p.name.split(/,| und /).map(x => x.trim()).includes(name)) || (p.kinder || []).some(suche));
+  return STAMMBAEUME.find(b => suche(b.wurzel));
+}
+function familienBox(s) {
+  if (typeof FAM === "undefined" || !["person", "film_figur", "wesen"].includes(s.art)) return "";
+  const f = FAM[s.id] || {}; const kinder = famKinder(s.id);
+  const baum = findeImBaum(s);
+  if (!f.e && !f.p && !kinder.length && !baum) return "";
+  const pill = (x) => NACH_ID[x] ? `<a class="fam-p mit" href="#/s/${x}">${esc(NACH_ID[x].titel)}</a>` : `<span class="fam-p">${esc(x)}</span>`;
+  const eltern = f.e ? f.e.filter(x => !/^nicht/.test(x)) : [];
+  return `<div class="abschnitt fam"><b>👪 Familie</b>
+    ${eltern.length ? `<div class="fam-reihe"><small>Eltern</small>${eltern.map(pill).join('<span class="fam-und">♡</span>')}</div><div class="fam-linie"></div>` : ""}
+    <div class="fam-reihe"><span class="fam-p ich">${esc(s.titel)}</span>${f.p ? `<span class="fam-und">♡</span>${pill(f.p)}` : ""}</div>
+    ${kinder.length ? `<div class="fam-linie"></div><div class="fam-reihe"><small>Kinder</small>${kinder.map(pill).join("")}</div>` : ""}
+    ${f.h2 ? `<p class="hinweis">${verlinke(f.h2)}</p>` : ""}
+    ${baum ? `<button class="knopf gold" style="margin-top:10px" onclick="BAUM_HL='${s.id}';location.hash='#/baum/${baum.id}'">🌳 Im Stammbaum «${esc(baum.titel)}» zeigen</button>` : ""}
+  </div>`;
 }
 const absaetze = (t) => t.split(/\n\n/).map(p => `<p>${verlinke(p).replace(/\n/g, "<br>")}</p>`).join("");
 
@@ -479,6 +514,7 @@ function zeige() {
   window.scrollTo(0, 0);
   if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); }
   if (teil === "art") ladeMinis();
+  if (teil === "baum") { const h = document.getElementById("baum-hl"); if (h) setTimeout(() => h.scrollIntoView({ block: "center", inline: "center" }), 50); BAUM_HL = ""; }
 }
 
 function start() {
@@ -536,6 +572,7 @@ function seite(s) {
       </div>
       <div class="nur-handy">${info}</div>
       <div class="text">${absaetze(s.text)}</div>
+      ${familienBox(s)}
       ${ev.length ? `<div class="abschnitt"><b>⏳ In der Zeitleiste</b>${ev.map(e => `${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> · ` : ""}${esc(e.text)}<br>`).join("")}</div>` : ""}
       ${zurueck.length ? `<div class="abschnitt"><b>🔗 Wird erwähnt in</b>${zurueck.map(x => `<a class="l" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")}</div>` : ""}
       ${mehrLesen(s)}
@@ -565,9 +602,12 @@ function stammbaum(id) {
   // Eine Person mit Kindern als verschachtelte Liste zeichnen
   const knoten = (p) => {
     if (p.luecke) return `<li><div class="luecke">⋮ ${esc(p.name)} (viele Generationen)</div>${p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : ""}</li>`;
+    // Namen ohne ref automatisch mit gleichnamiger Seite verbinden
+    if (!p.ref) { const t = SEITEN.find(x => ["person", "film_figur", "wesen"].includes(x.art) && x.titel.replace(/\s*\(.*\)/, "") === p.name); if (t) p.ref = t.id; }
     const name = p.ref ? `<a href="#/s/${p.ref}"><b>${esc(p.name)}</b></a>` : `<b>${esc(p.name)}</b>`;
     const extra = [p.partner ? "♡ " + p.partner : "", p.notiz || ""].filter(Boolean).join(" · ");
-    return `<li><div class="person ${p.ref ? "mit" : ""}">${name}${extra ? `<small>${esc(extra)}</small>` : ""}</div>${p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : ""}</li>`;
+    const hl = BAUM_HL && (p.ref === BAUM_HL || (NACH_ID[BAUM_HL] && p.name.split(/,| und /).map(x => x.trim()).includes(NACH_ID[BAUM_HL].titel)));
+    return `<li><div class="person ${p.ref ? "mit" : ""} ${hl ? "hl" : ""}" ${hl ? 'id="baum-hl"' : ""}>${name}${extra ? `<small>${esc(extra)}</small>` : ""}</div>${p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : ""}</li>`;
   };
   return `<h1 class="kopfz serif">🌳 Stammbäume</h1><p class="hinweis">Personen mit goldenem Rand haben eine eigene Seite. ♡ = Partner/in.</p>
   <div class="reiter">${STAMMBAEUME.map(x => `<button class="${x.id === b.id ? "an" : ""}" onclick="location.hash='#/baum/${x.id}'">${x.titel}</button>`).join("")}</div>
