@@ -402,6 +402,7 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="data-ausfuehrlich-2.js"></script>
 <script src="data-ausfuehrlich-3.js"></script>
 <script src="data-ausfuehrlich-4.js"></script>
+<script src="data-waffen.js"></script>
 <script src="data-korrektur.js"></script>
 <script src="data-film.js"></script>
 <script src="stammbaeume.js"></script>
@@ -927,6 +928,13 @@ function artListe(art) {
   // Sortiert nach Zeitalter, dann alphabetisch
   const ordnung = (s) => ZEITALTER.findIndex(z => z.id === s.za);
   const liste = SEITEN.filter(s => s.art === art).sort((x, y) => ordnung(x) - ordnung(y) || x.titel.localeCompare(y.titel, "de"));
+  if (art === "ding" && typeof DING_KAT !== "undefined") {
+    const zeile = (s) => `<a href="#/s/${s.id}"><span class="mini" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span></a>`;
+    const kats = [...DING_KAT, "Weitere Gegenstände"].filter((k, i, l) => l.indexOf(k) === i);
+    return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten in ${kats.length} Gruppen · siehe auch <a href="#/art/kampf">🛡️ Waffen & Kampf</a></p>
+    <div class="toc">${kats.map((k, i) => `<a href="javascript:void 0" onclick="document.getElementById('dk${i}').scrollIntoView({behavior:'smooth'})">${k}</a>`).join("")}</div>
+    ${kats.map((k, i) => { const l = liste.filter(s => (s.kat || "Weitere Gegenstände") === k); return l.length ? `<h2 class="serif" id="dk${i}">${k} <small>(${l.length})</small></h2><div class="liste">${l.map(zeile).join("")}</div>` : ""; }).join("")}`;
+  }
   return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten</p>
   <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="mini" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
 }
