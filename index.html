@@ -227,9 +227,10 @@ a.l:hover { border-bottom-color: var(--link); }
 </nav>
 
 <script src="data.js"></script>
+<script src="data-mehr.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.2";
+const VERSION = "0.3";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -420,6 +421,8 @@ function zeige() {
   else { inhalt.innerHTML = start(); route = ""; }
   if (teil === "s") route = "art/" + (NACH_ID[wert]?.art || "");
   baueMenue(route);
+  // Suchliste schliessen, wenn eine Seite geöffnet wird
+  const tr = document.getElementById("treffer"); if (tr) tr.style.display = "none";
   window.scrollTo(0, 0);
   if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); }
 }
