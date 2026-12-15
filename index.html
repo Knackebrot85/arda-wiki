@@ -149,6 +149,13 @@ a.l:hover { border-bottom-color: var(--link); }
 .hero { position: relative; height: 130px; background: linear-gradient(135deg, var(--kachel1), var(--nav)); overflow: hidden; transition: height .3s; }
 .hero.an { height: 270px; }
 .hero #bildplatz img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+/* 1.2: Titelbild immer ganz zeigen (Roman 15.12.): Bild eingepasst, Ränder mit unscharfer Kopie gefüllt, Titel darunter */
+.hero.an { height: auto; }
+.hero.an #bildplatz { position: relative; height: 320px; overflow: hidden; background: #000; }
+.hero.an #bildplatz img { object-fit: contain; object-position: center; }
+.hero.an #bildplatz img.hg { object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.15); }
+.hero.an::after { display: none; }
+.hero.an .hero-text { position: static; padding: 10px 18px 12px; background: linear-gradient(135deg, var(--kachel1), var(--nav)); }
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 35%, #000c); pointer-events: none; }
 .hero-sym { position: absolute; right: 14px; top: 8px; font-size: 64px; opacity: .25; }
 .hero.an .hero-sym { display: none; }
@@ -185,7 +192,7 @@ a.l.blk { display: block; padding: 4px 0; }
 @media (min-width: 900px) {
   .blatt.mit-hero { padding: 0; }
   .blatt-innen { padding: 20px 32px 28px; }
-  .hero { height: 150px; } .hero.an { height: 340px; }
+  .hero { height: 150px; } .hero.an { height: auto; } .hero.an #bildplatz { height: 440px; }
   .hero-text { left: 32px; }
 }
 /* ===== Listen, Zeitleiste, Stammbaum ===== */
@@ -343,9 +350,10 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script src="qrcode.js"></script>
+<script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "1.1";
+const VERSION = "1.2";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -742,7 +750,7 @@ function zeige() {
   // Suchliste schliessen, wenn eine Seite geöffnet wird
   const tr = document.getElementById("treffer"); if (tr) tr.style.display = "none";
   window.scrollTo(0, 0);
-  if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); ladeMinis(); }
+  if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); ladeMinis(); if (typeof ladeGalerie === "function") ladeGalerie(wert); }
   if (teil === "art") ladeMinis();
   if (teil === "baum") { const h = document.getElementById("baum-hl"); if (h) setTimeout(() => h.scrollIntoView({ block: "center", inline: "center" }), 50); BAUM_HL = ""; }
 }
@@ -908,9 +916,12 @@ function einstellungen() {
     ? `<button onclick="speichere('faceidStart',${!Sperre.faceIdStart()});zeige()">${Sperre.faceIdStart() ? "✓ Beim Öffnen Face ID verlangen" : "Beim Öffnen Face ID verlangen"}</button><button onclick="localStorage.removeItem('arda:faceid');localStorage.removeItem('arda:faceidStart');zeige()">Face ID ausschalten</button>`
     : `<button onclick="Sperre.faceIdEinrichten()">Face ID einschalten</button>`}</div>
   <p style="font-size:13px;color:var(--text2);margin-top:10px">Ehrlich gesagt: Der Login schützt die Ansicht auf deinen Geräten. Die Wiki-Texte liegen öffentlich auf GitHub; deine Bilder und Listen dagegen nur auf dem Gerät.</p></div>
-  <div class="box"><h2>🖼️ Bilder</h2><p>Bilder werden automatisch aus dem Fan-Wiki «Tolkien Gateway» geladen. Viele sind Werke von Künstlern; sie werden nur in deinem Browser angezeigt und nie auf GitHub gespeichert. Eigene Bilder haben immer Vorrang.</p>
+  <div class="box"><h2>🖼️ Bilder</h2><p>Das Titelbild wird automatisch aus dem Fan-Wiki «Tolkien Gateway» geladen, die Galerie zusätzlich aus weiteren Wikis. Viele sind Werke von Künstlern; sie werden nur in deinem Browser angezeigt und nie auf GitHub gespeichert. Eigene Bilder haben immer Vorrang.</p>
   <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="speichere('autobilder',${!autoBilder()});zeige()">${autoBilder() ? "Automatische Bilder ausschalten" : "Automatische Bilder einschalten"}</button>
-  <button onclick="localStorage.removeItem('arda:bildcache');location.reload()">Bilder neu suchen</button></div></div>
+  <button onclick="localStorage.removeItem('arda:bildcache');localStorage.removeItem('arda:galcache');location.reload()">Bilder neu suchen</button></div>
+  <p style="margin-top:12px">Weitere Bilder pro Seite (Galerie) aus: ${GAL_QUELLEN.map(q => q.name).join(", ")}.</p>
+  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="speichere('galerie',${!galerieAn()});zeige()">${galerieAn() ? "Galerie ausschalten" : "Galerie einschalten"}</button>
+  ${GAL_QUELLEN.map(q => `<button onclick="galQuelleUmschalten('${q.id}')">${galQuellenAn().includes(q.id) ? "✓ " : ""}${q.kurz}</button>`).join("")}</div></div>
   <div class="box"><h2>Deine Daten</h2><p>Merkliste, «Zuletzt gelesen» und deine Bilder sind nur auf diesem Gerät gespeichert. Sie werden nicht ins Internet hochgeladen. Auf Handy und PC sind sie deshalb getrennt.</p>
   <div class="zeile-knoepfe" style="justify-content:flex-start"><button onclick="allesLoeschen()">🗑️ Meine Daten auf diesem Gerät löschen</button></div></div>
   <div class="box"><h2>Über dieses Wiki</h2><p>Privates Wiki für den Eigengebrauch. Alle Texte sind eigene Zusammenfassungen. Tolkiens Werke und die Verfilmungen sind urheberrechtlich geschützt; eigene Bilder bleiben auf deinem Gerät.</p><p>Version ${VERSION}</p></div>`;
@@ -966,7 +977,7 @@ async function ladeBild(id) {
   const platz = $("#bildplatz"); if (!platz) return;
   const b = await BildDB.hole(id);
   if (b) {
-    platz.innerHTML = `<img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();heroBild(false)">`; heroBild(true);
+    platz.innerHTML = `<img class="hg" src="${esc(b.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
     $("#bildquelle").innerHTML = `<p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
     return;
   }
@@ -975,7 +986,7 @@ async function ladeBild(id) {
   const t = tgTitel(s); const c = await holeBilder([t]); const tg = c[t];
   if (!tg || !$("#bildplatz") || location.hash !== "#/s/" + id) return;
   const k = kuenstler(tg.datei);
-  $("#bildplatz").innerHTML = `<img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();heroBild(false)">`; heroBild(true);
+  $("#bildplatz").innerHTML = `<img class="hg" src="${esc(tg.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
   $("#bildquelle").innerHTML = `<p class="quelle">Bild: ${k ? esc(k) + " · " : ""}<a href="https://tolkiengateway.net/wiki/${encodeURIComponent(tg.seite.replace(/ /g, "_"))}" target="_blank" rel="noreferrer" style="text-decoration:underline">Tolkien Gateway</a> · nur zur privaten Ansicht</p>`;
 }
 // Hero umschalten: mit Bild (gross) oder ohne Bild (schmaler Farbbalken mit Symbol)
