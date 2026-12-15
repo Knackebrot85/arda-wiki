@@ -7,13 +7,13 @@
 // =====================================================================
 const SPRACHEN = {
   de: { name: "Deutsch" }, en: { name: "Englisch" },
-  q: { name: "Quenya", info: "Hochelbisch, die alte Sprache der Noldor", modus: "q" },
-  s: { name: "Sindarin", info: "Grauelbisch, die Alltagssprache der Elben in Mittelerde", modus: "s" },
-  k: { name: "Khuzdul", info: "Die geheime Sprache der Zwerge – nur rund 60 Wörter bekannt", modus: "q" },
-  b: { name: "Schwarze Sprache", info: "Saurons Sprache und Ork-Wörter – nur wenige Dutzend Wörter bekannt", modus: "q" },
-  a: { name: "Adûnaisch", info: "Die Sprache von Númenor – nur Bruchstücke bekannt", modus: "q" },
-  r: { name: "Rohirrisch", info: "Tolkien gab Rohan altenglische Wörter; echt rohirrisch sind nur wenige", modus: "q" },
-  w: { name: "Westron", info: "Die Gemeinsprache – Tolkien «übersetzte» sie ins Englische, echte Wörter sind selten", modus: "q" }
+  q: { wer: "Hochelben, Noldor", name: "Quenya", info: "Hochelbisch, die alte Sprache der Noldor", modus: "q" },
+  s: { wer: "Grauelben, alle Elben in Mittelerde", name: "Sindarin", info: "Grauelbisch, die Alltagssprache der Elben in Mittelerde", modus: "s" },
+  k: { wer: "Zwerge", name: "Khuzdul", info: "Die geheime Sprache der Zwerge – nur rund 60 Wörter bekannt", modus: "q" },
+  b: { wer: "Sauron, Nazgûl, Orks", name: "Schwarze Sprache", info: "Saurons Sprache und Ork-Wörter – nur wenige Dutzend Wörter bekannt", modus: "q" },
+  a: { wer: "Númenórer", name: "Adûnaisch", info: "Die Sprache von Númenor – nur Bruchstücke bekannt", modus: "q" },
+  r: { wer: "Rohirrim", name: "Rohirrisch", info: "Tolkien gab Rohan altenglische Wörter; echt rohirrisch sind nur wenige", modus: "q" },
+  w: { wer: "Menschen und Hobbits", name: "Westron", info: "Die Gemeinsprache – Tolkien «übersetzte» sie ins Englische, echte Wörter sind selten", modus: "q" }
 };
 const TOLKIEN_SPR = ["q", "s", "k", "b", "a", "r", "w"];
 
@@ -588,6 +588,29 @@ function runen(text) {
 const RUNEN_RUECK = Object.fromEntries(Object.entries(RUNEN).filter(([k]) => !["c", "v", "z", "q"].includes(k)).map(([k, v]) => [v, k]));
 const runenLesen = (t) => [...t].map(c => RUNEN_RUECK[c] ?? (c === "᛫" ? " " : c)).join("");
 
+
+// ---------- Cirth (Angerthas): die echten Runen der Zwerge und Elben ----------
+// Schrift: Constructium von Kreative Software (OFL), Zeichen im CSUR-Bereich U+E080–E0FF
+const CIRTH = { tsch: 0xE08C, dsch: 0xE08D, sch: 0xE08E, ng: 0xE0A0, nd: 0xE0A5, th: 0xE089, dh: 0xE08A, ch: 0xE093, kh: 0xE093, gh: 0xE094, kw: 0xE096, qu: 0xE096,
+  ai: 0xE0D0, au: 0xE0D1, ae: 0xE0D3, ei: 0xE0A6, eu: 0xE0DA, ou: 0xE0DB,
+  á: 0xE0B2, â: 0xE0B2, é: 0xE0B0, ê: 0xE0B0, ó: 0xE0B4, ô: 0xE0B4, ú: 0xE0AB, û: 0xE0AB, ü: 0xE0AD, ö: 0xE0B6,
+  p: 0xE080, b: 0xE081, f: 0xE082, v: 0xE083, m: 0xE085, t: 0xE087, d: 0xE088, n: 0xE08B, k: 0xE091, c: 0xE091, g: 0xE092,
+  r: 0xE09C, l: 0xE09E, s: 0xE0A1, z: 0xE0A3, i: 0xE0A7, í: 0xE0A7, î: 0xE0A7, j: 0xE0E1, y: 0xE0E1, u: 0xE0AA, w: 0xE0AC, e: 0xE0AF, ë: 0xE0AF, ä: 0xE0AF, a: 0xE0B1, o: 0xE0B3, h: 0xE0B9 };
+const CIRTH_TRENN = 0xE0E7; // Punkt zwischen Wörtern
+function cirth(text) {
+  const w = text.toLowerCase().normalize("NFC").replace(/ß/g, "ss").replace(/x/g, "ks");
+  const schluessel = Object.keys(CIRTH).sort((a, b) => b.length - a.length);
+  let erg = "";
+  for (let i = 0; i < w.length;) {
+    if (w[i] === " ") { erg += " " + chr(CIRTH_TRENN) + " "; i++; continue; }
+    const k = schluessel.find(x => w.startsWith(x, i));
+    if (k) { erg += chr(CIRTH[k]); i += k.length; } else { erg += w[i]; i++; }
+  }
+  return erg;
+}
+const CIRTH_RUECK = {}; Object.entries(CIRTH).forEach(([k, v]) => { if (!(v in CIRTH_RUECK) && !["c", "qu", "kh", "í", "î", "â", "ê", "ô", "û", "ë", "ä", "y"].includes(k)) CIRTH_RUECK[v] = k; });
+const cirthLesen = (t) => [...t].map(c => { const n = c.codePointAt(0); return n === CIRTH_TRENN ? "" : CIRTH_RUECK[n] ?? c; }).join("").replace(/\s+/g, " ");
+
 // ---------- Aussprache (Lautschrift für Deutschsprachige) ----------
 const DIPH = ["ai", "au", "ae", "ei", "oi", "ui", "oe", "eu", "iu"];
 function silben(wort) {
@@ -656,7 +679,8 @@ const LAUTHINWEISE = [
 // ---------- Ansicht ----------
 let UE = { tab: "woerter", von: "de", nach: "s", text: "", schrift: "tengwar", sMod: "s", rueck: false, aSpr: "q" };
 function uebersetzer() {
-  const opt = (sel, nur) => Object.entries(SPRACHEN).filter(([k]) => !nur || nur.includes(k)).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v.name}</option>`).join("");
+  // Bei jeder Tolkien-Sprache steht in Klammern, wer sie spricht
+  const opt = (sel, nur) => Object.entries(SPRACHEN).filter(([k]) => !nur || nur.includes(k)).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v.name}${v.wer ? " (" + v.wer + ")" : ""}</option>`).join("");
   const tabs = [["woerter", "Wörter"], ["schrift", "Schrift"], ["laut", "Aussprache"], ["liste", "Wörterbuch"]];
   let inhalt = "";
   if (UE.tab === "woerter") {
@@ -667,23 +691,24 @@ function uebersetzer() {
     <div class="ue-zeile"><select onchange="UE.von=this.value;ueRichtung();zeige()">${opt(UE.von)}</select>
       <button class="ue-tausch" onclick="[UE.von,UE.nach]=[UE.nach,UE.von];UE.text=uebersetze(UE.text,UE.nach,UE.von).ergebnis.replace(/[‹›]/g,'');zeige()" title="Richtung tauschen">⇄</button>
       <select onchange="UE.nach=this.value;ueRichtung();zeige()">${opt(UE.nach)}</select></div>
-    ${SPRACHEN[ziel].info ? `<p class="hinweis">${SPRACHEN[ziel].name}: ${SPRACHEN[ziel].info}</p>` : ""}
+    ${SPRACHEN[ziel].info ? `<p class="hinweis"><b>${SPRACHEN[ziel].name}</b> (gesprochen von: ${SPRACHEN[ziel].wer}): ${SPRACHEN[ziel].info}</p>` : ""}
     <div class="ue-box"><div class="ue-lab">Dein Text</div><textarea id="ue-ein" rows="2" placeholder="z. B. Freund, Stern, Licht …" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea></div>
     <div class="ue-box" id="ue-aus">${ueAusgabe(r, fehlen)}</div>
     <div class="titelzeile">Berühmte Sätze</div>
-    <div class="liste">${SAETZE.map((x, i) => `<a href="javascript:void 0" onclick="ueSatz(${i})"><span style="flex:1"><b>${esc(x.t)}</b><br><small>${esc(x.de)}</small></span><small>${SPRACHEN[x.s].name}</small></a>`).join("")}</div>`;
+    <div class="liste">${SAETZE.map((x, i) => `<a href="javascript:void 0" onclick="ueSatz(${i})"><span style="flex:1"><b>${esc(x.t)}</b><br><small>${esc(x.de)}</small></span><small>${SPRACHEN[x.s].name}<br>(${SPRACHEN[x.s].wer})</small></a>`).join("")}</div>`;
   } else if (UE.tab === "schrift") {
     const ein = UE.text || "Mellon";
-    const istT = UE.schrift === "tengwar";
-    const fertig = UE.rueck ? (istT ? tengwarLesen(ein, UE.sMod) : runenLesen(ein)) : (istT ? tengwar(ein, UE.sMod) : runen(ein));
+    const S = SCHRIFTEN[UE.schrift] || SCHRIFTEN.tengwar; const istT = UE.schrift === "tengwar";
+    const fertig = UE.rueck ? S.rueck(ein) : S.hin(ein);
     inhalt = `
-    <div class="ue-zeile"><select onchange="UE.schrift=this.value;UE.rueck=false;zeige()"><option value="tengwar" ${istT ? "selected" : ""}>Tengwar (Elbenschrift)</option><option value="runen" ${!istT ? "selected" : ""}>Zwergen-Runen (wie im «Hobbit»)</option></select>
+    <div class="ue-zeile"><select onchange="UE.schrift=this.value;UE.rueck=false;UE.text='';zeige()">${Object.entries(SCHRIFTEN).map(([k, x]) => `<option value="${k}" ${k === UE.schrift ? "selected" : ""}>${x.name}</option>`).join("")}</select>
     ${istT ? `<select onchange="UE.sMod=this.value;zeige()"><option value="s" ${UE.sMod === "s" ? "selected" : ""}>Sindarin-Art</option><option value="q" ${UE.sMod === "q" ? "selected" : ""}>Quenya-Art (auch für Deutsch)</option></select>` : ""}</div>
-    <div class="ue-zeile"><button class="knopf ${!UE.rueck ? "gold" : ""}" onclick="UE.rueck=false;UE.text='';zeige()">Unsere Schrift → ${istT ? "Tengwar" : "Runen"}</button><button class="knopf ${UE.rueck ? "gold" : ""}" onclick="UE.rueck=true;UE.text='';zeige()">${istT ? "Tengwar" : "Runen"} → unsere Schrift</button></div>
+    <div class="ue-zeile"><button class="knopf ${!UE.rueck ? "gold" : ""}" onclick="UE.rueck=false;UE.text='';zeige()">Unsere Schrift → ${S.kurz}</button><button class="knopf ${UE.rueck ? "gold" : ""}" onclick="UE.rueck=true;UE.text='';zeige()">${S.kurz} → unsere Schrift</button></div>
     <div class="ue-box"><div class="ue-lab">${UE.rueck ? "Zeichen antippen" : "Dein Text (z. B. dein Name)"}</div>
-      ${UE.rueck ? `<div class="${istT ? "teng" : "rune"} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur(istT)}` : `<textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
-    <div class="ue-box"><div class="ue-lab">${UE.rueck ? "In unserer Schrift" : istT ? "In Tengwar" : "In Zwergen-Runen"}</div><div id="ue-aus" class="${UE.rueck ? "" : istT ? "teng" : "rune"} ue-gross">${esc(fertig)}</div></div>
-    <p class="hinweis">${istT ? (UE.sMod === "s" ? "Sindarin-Art: Der Vokal steht über dem Zeichen danach (wie am Tor von Moria)." : "Quenya-Art: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring).") + " Schrift: Alcarin Tengwar von Toshi Omagari (freie Lizenz OFL)." : "Tolkien schrieb die Zwergen-Runen im «Hobbit» mit altenglischen Runen. Die echten Cirth aus dem «Herrn der Ringe» gibt es in keiner freien Computerschrift."}</p>`;
+      ${UE.rueck ? `<div class="${S.klasse} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur()}` : `<textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
+    <div class="ue-box"><div class="ue-lab">${UE.rueck ? "In unserer Schrift" : "In " + S.kurz}</div><div id="ue-aus" class="${UE.rueck ? "" : S.klasse} ue-gross">${esc(fertig)}</div></div>
+    <p class="hinweis">${istT ? (UE.sMod === "s" ? "Sindarin-Art: Der Vokal steht über dem Zeichen danach (wie am Tor von Moria). " : "Quenya-Art: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring). ") : ""}${S.hinweis}</p>
+    <div class="box"><h2>Weitere Schriften aus Tolkiens Welt</h2>${WEITERE_SCHRIFTEN.map(([n, t]) => `<div class="ue-regel"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`;
   } else if (UE.tab === "laut") {
     const ein = UE.text || "Elen síla lúmenn' omentielvo";
     inhalt = `
@@ -696,7 +721,7 @@ function uebersetzer() {
   } else {
     const nach = {}; WB.forEach(e => (nach[e.s] = nach[e.s] || []).push(e));
     inhalt = `<p class="hinweis">${WB.length} Wörter und ${SAETZE.length} Sätze. ✓ = von Tolkien belegt, ~ = unsicher oder aus späteren Quellen.</p>
-    ${TOLKIEN_SPR.map(s => `<div class="titelzeile">${SPRACHEN[s].name} (${(nach[s] || []).length})</div>
+    ${TOLKIEN_SPR.map(s => `<div class="titelzeile">${SPRACHEN[s].name} – gesprochen von ${SPRACHEN[s].wer} (${(nach[s] || []).length} Wörter)</div>
       <div class="ue-woerter">${(nach[s] || []).slice().sort((x, y) => x.w.localeCompare(y.w, "de")).map(e => `<div><b>${esc(e.w)}</b> <span>${esc(e.de.join(", "))}</span> <small>${e.ok ? "✓" : "~"}</small></div>`).join("")}</div>`).join("")}`;
   }
   return `<h1 class="kopfz serif">🗣️ Sprachen von Arda</h1>
@@ -716,7 +741,7 @@ function ueAusgabe(r, fehlen) {
 function ueAktualisiere() {
   const aus = document.getElementById("ue-aus"); if (!aus) return;
   if (UE.tab === "woerter") { const r = uebersetze(UE.text, UE.von, UE.nach); aus.innerHTML = ueAusgabe(r, r.teile.filter(t => t.w && !t.treffer).length); }
-  else if (UE.tab === "schrift") aus.textContent = UE.schrift === "tengwar" ? tengwar(UE.text, UE.sMod) : runen(UE.text);
+  else if (UE.tab === "schrift") aus.textContent = (SCHRIFTEN[UE.schrift] || SCHRIFTEN.tengwar).hin(UE.text);
   else if (UE.tab === "laut") aus.textContent = aussprache(UE.text, UE.aSpr);
 }
 // Eine Seite muss immer Deutsch/Englisch sein, die andere eine Tolkien-Sprache
@@ -726,18 +751,33 @@ function ueRichtung() {
   if (!t(UE.von) && !t(UE.nach)) UE.nach = "s";
 }
 function ueSatz(i) { const x = SAETZE[i]; UE.von = x.s; UE.nach = "de"; UE.text = x.t; zeige(); }
-function tastatur(istT) {
-  const tasten = istT
-    ? [...Object.entries(TW).filter(([k]) => !["rv", "sn"].includes(k)).map(([k, v]) => [chr(v), k === "rk" ? "r" : k === "kurz" ? "Träger" : k === "lang" ? "lang" : k === "z" ? "ss" : k]), ...Object.entries(TEHTA).map(([k, v]) => [chr(TW.kurz) + chr(v), k, chr(v)]), [chr(TW.kurz) + chr(DOPPEL), "doppelt", chr(DOPPEL)], [chr(TW.kurz) + chr(NASAL), "n davor", chr(NASAL)]]
-    : Object.entries(RUNEN_RUECK).map(([r, l]) => [r, l]);
-  return `<div class="ue-tasten">${tasten.map(([z, n, ein]) => `<button class="${istT ? "teng" : "rune"}" onclick="ueTaste('${ein || z}')"><span>${z}</span><small>${n}</small></button>`).join("")}
+// Alle Schriften: Name, CSS-Klasse, Umwandlung hin und zurück, Tasten für den Rückweg
+const SCHRIFTEN = {
+  tengwar: { name: "Tengwar (Elbenschrift – Elben, Dúnedain)", kurz: "Tengwar", klasse: "teng", hin: (t) => tengwar(t, UE.sMod), rueck: (t) => tengwarLesen(t, UE.sMod),
+    hinweis: "Schrift: Alcarin Tengwar von Toshi Omagari (freie Lizenz OFL).",
+    tasten: () => [...Object.entries(TW).filter(([k]) => !["rv", "sn"].includes(k)).map(([k, v]) => [chr(v), k === "rk" ? "r" : k === "kurz" ? "Träger" : k === "lang" ? "lang" : k === "z" ? "ss" : k]), ...Object.entries(TEHTA).map(([k, v]) => [chr(TW.kurz) + chr(v), k, chr(v)]), [chr(TW.kurz) + chr(DOPPEL), "doppelt", chr(DOPPEL)], [chr(TW.kurz) + chr(NASAL), "n davor", chr(NASAL)]] },
+  cirth: { name: "Cirth (Zwergenrunen – Angerthas Moria)", kurz: "Cirth", klasse: "cirth", hin: cirth, rueck: cirthLesen,
+    hinweis: "Die Cirth erfand der Elb Daeron. Die Zwerge übernahmen sie als Angerthas Moria – so steht es im Buch von Mazarbul und auf Balins Grab. Schrift: Constructium von Kreative Software (freie Lizenz OFL).",
+    tasten: () => Object.entries(CIRTH_RUECK).map(([c, l]) => [chr(+c), l]) },
+  runen: { name: "Hobbit-Runen (Thrórs Karte – altenglisch)", kurz: "Hobbit-Runen", klasse: "rune", hin: runen, rueck: runenLesen,
+    hinweis: "Für die Karte im «Hobbit» nahm Tolkien altenglische Runen statt der Cirth. Schrift: Noto Sans Runic (freie Lizenz OFL).",
+    tasten: () => Object.entries(RUNEN_RUECK).map(([r, l]) => [r, l]) }
+};
+const WEITERE_SCHRIFTEN = [
+  ["Sarati", "Die erste Schrift überhaupt, erfunden vom Elben Rúmil in Valinor. Fëanor entwickelte daraus die Tengwar. Keine freie Computerschrift vorhanden."],
+  ["Tengwar-Modi", "Dieselben Zeichen werden je nach Sprache anders benutzt: Quenya-Art, Sindarin-Art (Beleriand-Modus mit eigenen Vokal-Zeichen), Englisch, Schwarze Sprache (Ring-Inschrift)."],
+  ["Angerthas Daeron / Erebor", "Ältere und spätere Formen der Cirth. Die Zwerge vom Erebor änderten einige Zeichen."],
+  ["Khuzdul-Zeichen", "Die Zwerge schrieben ihre geheime Sprache nur selten. Bekannt sind nur Inschriften wie auf Balins Grab."]
+];
+function tastatur() {
+  const S = SCHRIFTEN[UE.schrift] || SCHRIFTEN.tengwar;
+  return `<div class="ue-tasten">${S.tasten().map(([z, n, ein]) => `<button class="${S.klasse}" onclick="ueTaste('${ein || z}')"><span>${z}</span><small>${n}</small></button>`).join("")}
   <button onclick="ueTaste(' ')"><span>␣</span><small>Abstand</small></button><button onclick="ueTaste('⌫')"><span>⌫</span><small>löschen</small></button></div>`;
 }
 function ueTaste(z) {
   UE.text = z === "⌫" ? [...UE.text].slice(0, -1).join("") : UE.text + z;
-  const istT = UE.schrift === "tengwar";
-  document.getElementById("ue-ein-z").textContent = UE.text || " ";
-  document.getElementById("ue-aus").textContent = istT ? tengwarLesen(UE.text, UE.sMod) : runenLesen(UE.text);
+  document.getElementById("ue-ein-z").textContent = UE.text || "\u00a0";
+  document.getElementById("ue-aus").textContent = (SCHRIFTEN[UE.schrift] || SCHRIFTEN.tengwar).rueck(UE.text);
 }
 function vorlesen() {
   const t = document.getElementById("ue-aus")?.textContent || ""; if (!("speechSynthesis" in window) || !t) return;
