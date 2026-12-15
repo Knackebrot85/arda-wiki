@@ -132,7 +132,7 @@ SEITEN.push(
 { id: "legolas", art: "person", titel: "Legolas", za: "drittes-zeitalter",
   kurz: "Elb aus dem Düsterwald, Mitglied der Gemeinschaft.",
   text: "Legolas ist der Sohn von Thranduil, dem Elbenkönig im [[duesterwald|Düsterwald]]. Als Bogenschütze gehört er zur Gemeinschaft des Rings und wird ein enger Freund von [[gimli]].",
-  info: { "Vater": "Thranduil", "Freund": "[[gimli]]", "Erscheint in": "[[der-herr-der-ringe]]" } },
+  info: { "Vater": "[[thranduil]]", "Freund": "[[gimli]]", "Erscheint in": "[[der-herr-der-ringe]]" } },
 { id: "gimli", art: "person", titel: "Gimli", za: "drittes-zeitalter",
   kurz: "Zwerg, Mitglied der Gemeinschaft.",
   text: "Gimli, Sohn von Glóin (einem Gefährten aus [[der-hobbit|Der Hobbit]]), begleitet die Gemeinschaft. In [[lothlorien]] bittet er [[galadriel]] um ein einziges Haar und bewundert sie zeitlebens. Er soll als einziger Zwerg mit [[legolas]] in den Westen gesegelt sein.",

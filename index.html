@@ -101,6 +101,9 @@ main { flex: 1; min-width: 0; padding: 14px 14px calc(96px + env(safe-area-inset
 .willkommen p { margin: 0; color: var(--text2); font-size: 15px; }
 .liste a { display: flex; justify-content: space-between; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--rand); }
 .liste a small { color: var(--text2); }
+.liste a { align-items: center; }
+.mini { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: var(--bg2); border: 1px solid var(--rand); display: flex; align-items: center; justify-content: center; font-size: 20px; overflow: hidden; }
+.mini img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .leer { color: var(--text2); font-size: 14px; padding: 8px 4px; }
 
 /* ===== Wiki-Seite ===== */
@@ -228,9 +231,11 @@ a.l:hover { border-bottom-color: var(--link); }
 
 <script src="data.js"></script>
 <script src="data-mehr.js"></script>
+<script src="data-figuren.js"></script>
+<script src="data-welt.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.3";
+const VERSION = "0.4";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -244,11 +249,27 @@ const flach = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g
 function verlinke(t) {
   return esc(t)
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    // Externe Links: [https://adresse|Text]
+    .replace(/\[(https?:\/\/[^\s|\]]+)\|([^\]]+)\]/g, '<a class="l" href="$1" target="_blank" rel="noopener">$2 ↗</a>')
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, id, txt) => {
       const s = NACH_ID[id];
       const label = txt || (s ? s.titel : id);
       return s ? `<a class="l" href="#/s/${id}">${label}</a>` : label;
     });
+}
+
+// «Mehr lesen»: Suche in den grossen Tolkien-Wikis
+function mehrLesen(s) {
+  if (s.id === "quellen") return "";
+  const de = encodeURIComponent(s.titel.replace(/\s*\(.*\)/, ""));
+  const tg = encodeURIComponent(tgTitel(s).replace(/ /g, "_"));
+  const links = [
+    ["Ardapedia", "https://ardapedia.org/index.php?search=" + de],
+    ["HdR-Wiki (Fandom)", "https://lotr.fandom.com/de/wiki/Spezial:Suche?query=" + de],
+    ["Tolkien Gateway", "https://tolkiengateway.net/wiki/" + tg],
+    ["Wikipedia", "https://de.wikipedia.org/w/index.php?search=" + de]
+  ];
+  return `<div class="abschnitt"><b>📚 Mehr lesen</b>${links.map(([n, u]) => `<a class="l" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}</div>`;
 }
 const absaetze = (t) => t.split(/\n\n/).map(p => `<p>${verlinke(p).replace(/\n/g, "<br>")}</p>`).join("");
 
@@ -425,6 +446,7 @@ function zeige() {
   const tr = document.getElementById("treffer"); if (tr) tr.style.display = "none";
   window.scrollTo(0, 0);
   if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); }
+  if (teil === "art") ladeMinis();
 }
 
 function start() {
@@ -448,7 +470,13 @@ function artListe(art) {
   const ordnung = (s) => ZEITALTER.findIndex(z => z.id === s.za);
   const liste = SEITEN.filter(s => s.art === art).sort((x, y) => ordnung(x) - ordnung(y) || x.titel.localeCompare(y.titel, "de"));
   return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten</p>
-  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
+  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="mini" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
+}
+// Kleine runde Bilder in Listen nachladen
+async function ladeMinis() {
+  const els = [...document.querySelectorAll(".mini[data-tg]")]; if (!els.length || !autoBilder()) return;
+  const c = await holeBilder(els.map(e => e.dataset.tg));
+  els.forEach(e => { const b = c[e.dataset.tg]; if (b) e.innerHTML = `<img src="${esc(b.src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`; });
 }
 
 function zaListe(za) { return seite(NACH_ID[za] || NACH_ID["vor-der-zeit"]); }
@@ -478,6 +506,7 @@ function seite(s) {
       <div class="text">${absaetze(s.text)}</div>
       ${ev.length ? `<div class="abschnitt"><b>⏳ In der Zeitleiste</b>${ev.map(e => `${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> · ` : ""}${esc(e.text)}<br>`).join("")}</div>` : ""}
       ${zurueck.length ? `<div class="abschnitt"><b>🔗 Wird erwähnt in</b>${zurueck.map(x => `<a class="l" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")}</div>` : ""}
+      ${mehrLesen(s)}
     </article>
     <aside class="nur-pc">${info}</aside>
   </div>`;
@@ -537,6 +566,9 @@ function einstellungen() {
   ${Sperre.faceIdAn() ? `<button onclick="speichere('faceid',null);localStorage.removeItem('arda:faceid');zeige()">Face ID ausschalten</button>` : `<button onclick="Sperre.faceIdEinrichten()">🙂 Face ID einschalten</button>`}
   <button onclick="sessionStorage.removeItem('arda:offen');Sperre.zeige('sperre')">Jetzt sperren</button></div>
   <p style="font-size:13px;color:var(--text2);margin-top:10px">Ehrlich gesagt: Die Sperre schützt die Ansicht auf deinen Geräten. Die Wiki-Texte liegen öffentlich auf GitHub; deine Bilder und Listen dagegen nur auf dem Gerät.</p></div>
+  <div class="box"><h2>🖼️ Bilder</h2><p>Bilder werden automatisch aus dem Fan-Wiki «Tolkien Gateway» geladen. Viele sind Werke von Künstlern; sie werden nur in deinem Browser angezeigt und nie auf GitHub gespeichert. Eigene Bilder haben immer Vorrang.</p>
+  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="speichere('autobilder',${!autoBilder()});zeige()">${autoBilder() ? "Automatische Bilder ausschalten" : "Automatische Bilder einschalten"}</button>
+  <button onclick="localStorage.removeItem('arda:bildcache');location.reload()">Bilder neu suchen</button></div></div>
   <div class="box"><h2>Deine Daten</h2><p>Merkliste, «Zuletzt gelesen» und deine Bilder sind nur auf diesem Gerät gespeichert. Sie werden nicht ins Internet hochgeladen. Auf Handy und PC sind sie deshalb getrennt.</p>
   <div class="zeile-knoepfe" style="justify-content:flex-start"><button onclick="allesLoeschen()">🗑️ Meine Daten auf diesem Gerät löschen</button></div></div>
   <div class="box"><h2>Über dieses Wiki</h2><p>Privates Wiki für den Eigengebrauch. Alle Texte sind eigene Zusammenfassungen. Tolkiens Werke und die Verfilmungen sind urheberrechtlich geschützt; eigene Bilder bleiben auf deinem Gerät.</p><p>Version ${VERSION}</p></div>`;
@@ -557,13 +589,52 @@ async function allesLoeschen() {
   await BildDB.leeren(); zeige();
 }
 
+
+// ===== Bilder automatisch aus Tolkien Gateway (nur im Browser, nichts liegt auf GitHub) =====
+const autoBilder = () => lade("autobilder", true);
+// Englischer Seitentitel bei Tolkien Gateway (aus TG-Liste, sonst deutscher Titel ohne Klammer)
+const tgTitel = (s) => (typeof TG !== "undefined" && TG[s.id]) || s.titel.replace(/\s*\(.*\)$/, "");
+const bildCache = lade("bildcache", {});
+async function holeBilder(titel) {
+  const fehlen = [...new Set(titel)].filter(t => !(t in bildCache));
+  for (let i = 0; i < fehlen.length; i += 40) {
+    const teil = fehlen.slice(i, i + 40);
+    try {
+      const url = "https://tolkiengateway.net/w/api.php?action=query&prop=pageimages&pithumbsize=700&redirects=1&format=json&origin=*&titles=" + encodeURIComponent(teil.join("|"));
+      const j = await (await fetch(url, { referrerPolicy: "no-referrer" })).json();
+      const umweg = {}; (j.query.normalized || []).concat(j.query.redirects || []).forEach(n => umweg[n.to] = (umweg[n.from] || n.from));
+      teil.forEach(t => bildCache[t] = null);
+      Object.values(j.query.pages || {}).forEach(pg => {
+        // Ursprünglichen Titel über Weiterleitungen zurückfinden
+        let ur = pg.title; const kette = [pg.title];
+        while (umweg[ur]) { ur = umweg[ur]; kette.push(ur); }
+        const wert = pg.thumbnail ? { src: pg.thumbnail.source, datei: pg.pageimage, seite: pg.title } : null;
+        kette.forEach(k => { if (teil.includes(k)) bildCache[k] = wert; });
+      });
+      speichere("bildcache", bildCache);
+    } catch (e) { /* offline oder gesperrt: ohne Bild weiter */ }
+  }
+  return bildCache;
+}
+// Künstlername aus dem Dateinamen ableiten (z. B. «Matt_Stewart_-_Galadriel.jpg»)
+const kuenstler = (datei) => { const m = (datei || "").match(/^(.+?)_-_/); return m ? m[1].replace(/_/g, " ") : ""; };
+
 // Bild einer Seite anzeigen (falls vorhanden)
 async function ladeBild(id) {
-  const b = await BildDB.hole(id);
   const platz = $("#bildplatz"); if (!platz) return;
-  if (!b) { platz.innerHTML = ""; return; }
-  platz.innerHTML = `<div class="bild"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<p style=&quot;padding:14px&quot;>Bild konnte nicht geladen werden.</p>'"></div>
-    <p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
+  const b = await BildDB.hole(id);
+  if (b) {
+    platz.innerHTML = `<div class="bild"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<p style=&quot;padding:14px&quot;>Bild konnte nicht geladen werden.</p>'"></div>
+      <p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
+    return;
+  }
+  platz.innerHTML = "";
+  const s = NACH_ID[id]; if (!s || !autoBilder()) return;
+  const t = tgTitel(s); const c = await holeBilder([t]); const tg = c[t];
+  if (!tg || !$("#bildplatz") || location.hash !== "#/s/" + id) return;
+  const k = kuenstler(tg.datei);
+  $("#bildplatz").innerHTML = `<div class="bild"><img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('#bildplatz').innerHTML=''"></div>
+    <p class="quelle">Bild: ${k ? esc(k) + " · " : ""}<a href="https://tolkiengateway.net/wiki/${encodeURIComponent(tg.seite.replace(/ /g, "_"))}" target="_blank" rel="noreferrer" style="text-decoration:underline">Tolkien Gateway</a> · nur zur privaten Ansicht</p>`;
 }
 async function bildEntfernen(id) { await BildDB.setze(id, null); ladeBild(id); }
 
