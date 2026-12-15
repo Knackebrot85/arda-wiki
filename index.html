@@ -322,21 +322,40 @@ a.l.blk { display: block; padding: 4px 0; }
 .fam-linie { width: 2px; height: 14px; background: var(--seite-rand); margin: 4px 0 0 22px; }
 .baum .person.hl { outline: 3px solid #d9a521; box-shadow: 0 0 0 6px rgba(217,165,33,.25); }
 
-/* Stammbaum zum Aufklappen */
-.fb-teil { margin: 10px 0; }
-.fb-teil > b { display: block; margin-bottom: 6px; color: var(--gold, #b8862b); }
-.fb-baum, .fb-baum ul { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid rgba(184,134,43,.35); }
-.fb-baum { padding-left: 12px; }
-.fb-baum li { margin: 6px 0; }
-.fb-k, details.fb > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; }
-details.fb > summary { cursor: pointer; list-style: none; justify-content: flex-start; padding: 0; background: none; border: 0; font: inherit; }
-details.fb > summary::-webkit-details-marker { display: none; }
-.fb-plus { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold, #b8862b); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
-.fb-plus::before { content: "+"; }
-details.fb[open] > summary .fb-plus::before { content: "–"; }
-details.fb > summary small { opacity: .65; }
-.fb-partner { font-size: 13px; opacity: .8; }
-.fb-ich { margin: 8px 0; padding-left: 12px; }
+/* Stammbaum als Grafik (Linien mit CSS, Vorfahren-Baum gespiegelt) */
+.fb-steuer { display: grid; gap: 8px; margin-bottom: 10px; }
+.fb-steuer > div { display: flex; align-items: center; gap: 8px; }
+.fb-steuer span { flex: 1; font-size: 14px; }
+.fb-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold, #b8862b); background: transparent; color: inherit; font-size: 20px; font-weight: 700; cursor: pointer; }
+.fb-btn:disabled { opacity: .3; cursor: default; }
+.ob-wrap { overflow-x: auto; padding: 6px 0 12px; -webkit-overflow-scrolling: touch; }
+.ob-innen { display: flex; flex-direction: column; align-items: center; min-width: 100%; width: max-content; margin: 0 auto; position: relative; }
+.ob-wrap { position: relative; }
+.ob, .ob ul { display: flex; justify-content: center; margin: 0; padding: 0; position: relative; }
+.ob ul { padding-top: 18px; }
+.ob li { list-style: none; position: relative; padding: 18px 5px 0; display: flex; flex-direction: column; align-items: center; }
+.ob > li { padding-top: 0; }
+.ob li::before, .ob li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 18px; border-top: 2px solid rgba(184,134,43,.55); }
+.ob li::after { right: auto; left: 50%; border-left: 2px solid rgba(184,134,43,.55); }
+.ob > li::before, .ob > li::after, .ob li:only-child::before, .ob li:only-child::after { display: none; }
+.ob li:only-child { padding-top: 0; }
+.ob li:first-child::before, .ob li:last-child::after { border: 0 none; }
+.ob li:last-child::before { border-right: 2px solid rgba(184,134,43,.55); border-radius: 0 8px 0 0; }
+.ob li:first-child::after { border-radius: 8px 0 0 0; }
+.ob ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 18px; border-left: 2px solid rgba(184,134,43,.55); }
+.ob.auf { transform: scaleY(-1); }
+.ob.auf .fk, .ob.auf .fk-mehr { transform: scaleY(-1); }
+.fk-stub { height: 0; }
+.fk { min-width: 84px; max-width: 132px; padding: 8px 10px; border-radius: 12px; background: rgba(184,134,43,.12); border: 1.5px solid rgba(184,134,43,.6); text-align: center; line-height: 1.25; }
+.fk a { color: inherit; text-decoration: none; font-weight: 700; }
+.fk.ohne { background: transparent; border-style: dashed; opacity: .8; }
+.fk.ich { background: var(--gold, #b8862b); color: #fff; border-color: var(--gold, #b8862b); box-shadow: 0 3px 10px rgba(0,0,0,.2); margin: 0 auto; }
+.fk.ich a { color: #fff; }
+.fk-n { font-size: 14px; }
+.fk-v { font-size: 11.5px; opacity: .7; margin-top: 2px; }
+.fk-p { font-size: 11.5px; margin-top: 3px; }
+.fk-p a { font-weight: 400; }
+.fk-mehr { margin-top: 4px; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: rgba(184,134,43,.25); }
 </style>
 </head>
 <body>
@@ -376,7 +395,7 @@ details.fb > summary small { opacity: .65; }
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "2.0";
+const VERSION = "2.1";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -436,28 +455,50 @@ function familienBox(s) {
     ${baum ? `<button class="knopf gold" style="margin-top:10px" onclick="BAUM_HL='${s.id}';location.hash='#/baum/${baum.id}'">🌳 Im Stammbaum «${esc(baum.titel)}» zeigen</button>` : ""}
   </div>`;
 }
-// ===== Stammbaum zum Aufklappen: nach oben (Vorfahren) und nach unten (Nachkommen) =====
-function famName(x) { return NACH_ID[x] ? `<a class="fam-p mit" href="#/s/${x}">${esc(NACH_ID[x].titel)}</a>` : `<span class="fam-p">${esc(x)}</span>`; }
-function famPartner(x) { const p = (FAM[x] || {}).p; return p ? ` <span class="fb-partner">♡ ${NACH_ID[p] ? `<a href="#/s/${p}">${esc(NACH_ID[p].titel)}</a>` : esc(p)}</span>` : ""; }
-// Eine Person im Baum; hat sie weitere Generationen, gibt es ein «+» zum Aufklappen
-function fbKnoten(x, richtung, tiefe, gesehen) {
-  const weiter = tiefe < 15 && !gesehen.has(x) ? (richtung === "auf" ? ((FAM[x] || {}).e || []).filter(e => !/^nicht/.test(e)) : famKinder(x)) : [];
-  const g2 = new Set(gesehen); g2.add(x);
-  const kopf = `${famName(x)}${famPartner(x)}`;
-  if (!weiter.length) return `<li><div class="fb-k">${kopf}</div></li>`;
-  const was = richtung === "auf" ? "Eltern" : `Kinder (${weiter.length})`;
-  return `<li><details class="fb"><summary><span class="fb-plus"></span>${kopf} <small>${was}</small></summary>
-    <ul>${weiter.map(y => fbKnoten(y, richtung, tiefe + 1, g2)).join("")}</ul></details></li>`;
+// ===== Stammbaum als Grafik: Vorfahren nach oben, Nachkommen nach unten, Generationen per «+» =====
+let FB = { id: "", auf: 2, ab: 2 };
+const fbEltern = (x) => ((FAM[x] || {}).e || []).filter(e => !/^nicht/.test(e));
+// Wie viele Generationen gibt es nach oben / unten?
+function fbTiefe(x, f, g = new Set()) { if (g.has(x)) return 0; g.add(x); const n = f(x); return n.length ? 1 + Math.max(...n.map(y => fbTiefe(y, f, new Set(g)))) : 0; }
+// Karte einer Person: Name, Volk, Partner
+function fbKarte(x, mitPartner, ich) {
+  const s = NACH_ID[x]; const volk = s && s.info && s.info.Volk ? String(s.info.Volk).replace(/\[\[[^|\]]*\|?|\]\]|\(.*?\)/g, "").split(/,| und /)[0].trim() : "";
+  const p = mitPartner ? (FAM[x] || {}).p : "";
+  const name = s ? `<a href="#/s/${x}">${esc(s.titel)}</a>` : `<span>${esc(x)}</span>`;
+  return `<div class="fk${ich ? " ich" : ""}${s ? "" : " ohne"}"><div class="fk-n">${name}</div>${volk ? `<div class="fk-v">${esc(volk)}</div>` : ""}${p ? `<div class="fk-p">♡ ${NACH_ID[p] ? `<a href="#/s/${p}">${esc(NACH_ID[p].titel)}</a>` : esc(p)}</div>` : ""}</div>`;
 }
+// Ein Ast: Person und (bis zur gewählten Tiefe) ihre Eltern bzw. Kinder
+function fbAst(x, f, tiefe, max, mitPartner, g) {
+  if (g.has(x)) return `<li>${fbKarte(x, mitPartner)}</li>`;
+  const g2 = new Set(g); g2.add(x); const n = tiefe < max ? f(x) : []; const mehr = tiefe >= max && f(x).length;
+  return `<li>${fbKarte(x, mitPartner)}${mehr ? `<div class="fk-mehr">+${f(x).length}</div>` : ""}${n.length ? `<ul>${n.map(y => fbAst(y, f, tiefe + 1, max, mitPartner, g2)).join("")}</ul>` : ""}</li>`;
+}
+function fbZeichne() {
+  const s = NACH_ID[FB.id]; if (!s) return "";
+  const el = fbEltern(s.id), ki = famKinder(s.id);
+  const maxAuf = fbTiefe(s.id, fbEltern), maxAb = fbTiefe(s.id, famKinder);
+  FB.auf = Math.min(FB.auf, maxAuf); FB.ab = Math.min(FB.ab, maxAb);
+  const g = new Set([s.id]);
+  const knopf = (was, d, an) => `<button class="fb-btn" ${an ? "" : "disabled"} onclick="FB.${was}+=${d};document.getElementById('fbaum-inhalt').innerHTML=fbZeichne();fbMitte()">${d > 0 ? "＋" : "－"}</button>`;
+  return `<div class="fb-steuer">
+      ${maxAuf ? `<div><span>⬆ Vorfahren: ${FB.auf} von ${maxAuf} Generationen</span>${knopf("auf", -1, FB.auf > 1)}${knopf("auf", 1, FB.auf < maxAuf)}</div>` : ""}
+      ${maxAb ? `<div><span>⬇ Nachkommen: ${FB.ab} von ${maxAb} Generationen</span>${knopf("ab", -1, FB.ab > 1)}${knopf("ab", 1, FB.ab < maxAb)}</div>` : ""}
+    </div>
+    <div class="ob-wrap"><div class="ob-innen">
+      ${el.length ? `<ul class="ob auf"><li><div class="fk-stub"></div><ul>${el.map(x => fbAst(x, fbEltern, 1, FB.auf, false, g)).join("")}</ul></li></ul>` : ""}
+      ${fbKarte(s.id, true, true)}
+      ${ki.length ? `<ul class="ob ab"><li><div class="fk-stub"></div><ul>${ki.map(x => fbAst(x, famKinder, 1, FB.ab, true, g)).join("")}</ul></li></ul>` : ""}
+    </div></div>
+    <p class="hinweis">Mit ＋ und － zeigst du mehr oder weniger Generationen. Eine Zahl wie «+2» an einer Karte heisst: Dort geht der Baum noch weiter. Namen antippen öffnet die Seite.</p>`;
+}
+// Baum so verschieben, dass die Person in der Mitte steht
+function fbMitte() { const w = document.querySelector("#fbaum-inhalt .ob-wrap"), ich = w && w.querySelector(".fk.ich"); if (w && ich) w.scrollLeft = ich.offsetLeft + ich.offsetWidth / 2 - w.clientWidth / 2; }
+document.addEventListener("toggle", (e) => { if (e.target.id === "k-fbaum" && e.target.open) fbMitte(); }, true);
 function famBaum(s) {
   if (typeof FAM === "undefined" || !["person", "film_figur", "wesen"].includes(s.art)) return "";
-  const eltern = ((FAM[s.id] || {}).e || []).filter(e => !/^nicht/.test(e)); const kinder = famKinder(s.id);
-  if (!eltern.length && !kinder.length) return "";
-  const g = new Set([s.id]);
-  return `<p class="hinweis">Tippe auf «+», um weitere Generationen aufzuklappen.</p>
-    ${eltern.length ? `<div class="fb-teil"><b>⬆ Vorfahren</b><ul class="fb-baum">${eltern.map(x => fbKnoten(x, "auf", 1, g)).join("")}</ul></div>` : ""}
-    <div class="fb-ich"><span class="fam-p ich">${esc(s.titel)}</span>${famPartner(s.id)}</div>
-    ${kinder.length ? `<div class="fb-teil"><b>⬇ Nachkommen</b><ul class="fb-baum">${kinder.map(x => fbKnoten(x, "ab", 1, g)).join("")}</ul></div>` : ""}`;
+  if (!fbEltern(s.id).length && !famKinder(s.id).length) return "";
+  if (FB.id !== s.id) FB = { id: s.id, auf: 2, ab: 2 };
+  return `<div id="fbaum-inhalt">${fbZeichne()}</div>`;
 }
 const absaetze = (t) => t.split(/\n\n/).map(p => `<p>${verlinke(p).replace(/\n/g, "<br>")}</p>`).join("");
 
