@@ -140,6 +140,7 @@ ersetzeBaum({ id: "v-menschen", gruppe: "volk", titel: "Die Völker der Menschen
       { name: "Menschen von Thal und Seestadt", notiz: "Bard" }, { name: "Beorninger", ref: "beorninger" }, { name: "Waldmenschen" }, { name: "Breeländer" } ] },
     { name: "Drúedain", ref: "druedain", notiz: "Woses, Wilde Menschen" },
     { name: "Dunländer", notiz: "Feinde Rohans" },
+    { name: "Menschen der Berge", notiz: "brachen ihren Eid an Isildur", kinder: [ { name: "Die Armee der Toten", ref: "armee-der-toten" } ] },
     { name: "Menschen der Finsternis", notiz: "dienten Morgoth oder Sauron", kinder: [ { name: "Ostlinge", ref: "ostlinge", notiz: "Balchoth, Wagenfahrer" }, { name: "Haradrim", ref: "haradrim", notiz: "Südländer mit Mûmakil" }, { name: "Variags von Khand" } ] }
   ] } });
 ersetzeBaum({ id: "v-zwerge", gruppe: "volk", titel: "Die Völker der Zwerge", wurzel:
