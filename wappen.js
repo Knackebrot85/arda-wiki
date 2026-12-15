@@ -138,7 +138,7 @@ const WAPPEN = [
     baum: "haleth", seiten: ["haleth"] },
   { id: "thal", name: "Könige von Thal (Haus Girion)", feld: "#8fb3d6", bild: W_PFEIL, quelle: "eigen",
     text: "Eigene Gestaltung: der Schwarze Pfeil, mit dem Bard den Drachen Smaug tötete, vor dem Einsamen Berg. Ein Wappen von Thal ist im Buch nicht beschrieben.",
-    baum: "thal", seiten: ["bard", "thal"] },
+    baum: "girion", seiten: ["bard", "thal", "girion", "bain"] },
   { id: "beorn", name: "Beorns Haus (Beorninger)", feld: "#d9a441", bild: W_TATZE, quelle: "eigen",
     text: "Eigene Gestaltung: eine Bärentatze, denn Beorn konnte die Gestalt eines grossen schwarzen Bären annehmen.",
     baum: "beorn", seiten: ["beorn", "beorninger"] }

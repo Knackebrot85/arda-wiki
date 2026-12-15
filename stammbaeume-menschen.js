@@ -104,7 +104,7 @@ Elros Tar-Minyatur | 1. König, Sohn Eärendils, regierte 410 Jahre | @elros | #
                   Elendil | rettete sich mit seinen Söhnen nach Mittelerde | @elendil
                     Isildur | Könige von Arnor | @isildur | →elendil
                     Anárion | Könige von Gondor | @anarion | →gondor
-                    Eärien (Serie) | Tochter Elendils in «Die Ringe der Macht»
+                    Eärien (Serie) | Tochter Elendils in «Die Ringe der Macht» | @earien | →elendil-serie
         Isilmë
         Tar-Meneldur | 5. König, der Sternkundige | ♡Almarian
           Tar-Aldarion | 6. König, der Seefahrer | ♡Erendis | @aldarion
@@ -126,11 +126,11 @@ Elros Tar-Minyatur | 1. König, Sohn Eärendils, regierte 410 Jahre | @elros | #
                                         Ar-Zimrathôn | 21. König
                                           Ar-Sakalthôr | 22. König
                                             Ar-Gimilzôr | 23. König, verfolgte die Getreuen | ♡Inzilbêth
-                                              Tar-Palantír | 24. König (Inziladûn), ehrte wieder die Elben
+                                              Tar-Palantír | 24. König (Inziladûn), ehrte wieder die Elben | @tar-palantir
                                                 Tar-Míriel | rechtmässige Königin, gegen ihren Willen verheiratet | ♡Ar-Pharazôn | @tar-miriel
                                               Gimilkhâd | Führer der Königstreuen
                                                 Ar-Pharazôn der Goldene | 25. und letzter König, segelte gegen Valinor: Untergang Númenors | ♡Tar-Míriel | @ar-pharazon
-                                                  Kemen (Serie) | Sohn Pharazôns in «Die Ringe der Macht»
+                                                  Kemen (Serie) | Sohn Pharazôns in «Die Ringe der Macht» | @kemen
   Tindómiel | Tochter des Elros
   Manwendil
   Atanalcar
@@ -339,14 +339,15 @@ Frumgar | führte die Éothéod (1977 D.Z.) in den Norden
 `);
 
 // ---------- Thal: Haus Girion ----------
-menschenBaum("thal", 11, "thal", "Herren und Könige von Thal", `
-Girion | Herr von Thal, fiel 2770, als Smaug kam | #thal
+menschenBaum("girion", 11, "thal", "Haus Girion: Herren und Könige von Thal", `
+Girion | Herr von Thal, fiel 2770, als Smaug kam | @girion | #thal
   ⋮ Nachfahren in Esgaroth
     Bard der Bogenschütze | erschoss Smaug (2941) und baute Thal wieder auf | @bard
-      Bain | König von Thal
+      Bain | König von Thal | @bain
         Brand | fiel 3019 vor dem Erebor
           Bard II. | König von Thal
-      Sigrid und Tilda (Film) | Bards Töchter im «Hobbit»-Film
+      Sigrid (Film) | Bards Tochter im «Hobbit»-Film | @sigrid
+      Tilda (Film) | Bards Tochter im «Hobbit»-Film | @tilda
 `);
 
 // ---------- Beorns Haus ----------
@@ -356,6 +357,9 @@ Beorn | Hautwechsler, kämpfte als Bär in der Schlacht der Fünf Heere | @beorn
     ⋮ Nachkommen | konnten sich zum Teil ebenfalls in Bären verwandeln
 `);
 
+// Der kurze Baum «Die letzten Könige von Númenor» (Version 2.5) steckt jetzt vollständig im Baum «elros»
+(() => { const i = STAMMBAEUME.findIndex(b => b.id === "numenor-ende"); if (i >= 0) STAMMBAEUME.splice(i, 1); })();
+
 // ---------- Ordnung: Menschen-Häuser in sinnvoller Reihenfolge ----------
 STAMMBAEUME.sort((a, b) => (a.gruppe === "volk") - (b.gruppe === "volk") || VOLK_REIHE.indexOf(a.volk) - VOLK_REIHE.indexOf(b.volk) || (a.reihe || 99) - (b.reihe || 99));
 
@@ -363,7 +367,7 @@ STAMMBAEUME.sort((a, b) => (a.gruppe === "volk") - (b.gruppe === "volk") || VOLK
 (() => {
   const v = STAMMBAEUME.find(b => b.id === "v-menschen"); if (!v) return;
   const ziel = { "Haus Bëor": "beor", "Haladin (Haus Haleth)": "haleth", "Haus Hador": "hador", "Númenórer": "elros", "Waldläufer des Nordens": "dunedain-haeuptlinge",
-    "Gondorianer": "gondor", "Rohirrim": "rohan", "Menschen von Thal und Seestadt": "thal", "Beorninger": "beorn" };
+    "Gondorianer": "gondor", "Rohirrim": "rohan", "Menschen von Thal und Seestadt": "girion", "Beorninger": "beorn" };
   const geh = (k) => { if (ziel[k.name] && !k.weiter) k.weiter = ziel[k.name]; (k.kinder || []).forEach(geh); };
   geh(v.wurzel);
 })();
