@@ -166,11 +166,11 @@ a.l:hover { border-bottom-color: var(--link); }
 /* ===== Einstellungen, Dialog ===== */
 .box { background: var(--bg2); border: 1px solid var(--rand); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
 .box h2 { margin: 0 0 10px; font-size: 19px; font-weight: normal; color: var(--akzent); }
-.stile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stilwahl { border: 2px solid var(--rand); border-radius: 14px; padding: 10px; text-align: left; background: none; }
 .stilwahl.an { border-color: var(--akzent); }
-.stilwahl .farben { display: flex; gap: 4px; margin-top: 8px; }
-.stilwahl .farben i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #0003; }
+.stilwahl .farben { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.stilwahl .farben i { width: 18px; height: 18px; border-radius: 6px; border: 1px solid #0003; }
 .dialog-hg { position: fixed; inset: 0; background: #000a; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
 .dialog { background: var(--bg2); color: var(--text); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); border: 1px solid var(--rand); }
 @media (min-width: 600px) { .dialog-hg { align-items: center; } .dialog { border-radius: 20px; } }
@@ -184,9 +184,29 @@ a.l:hover { border-bottom-color: var(--link); }
 .zeile-knoepfe button.ja { background: var(--akzent); color: var(--bg); border-color: var(--akzent); }
 [data-stil="C"] .zeile-knoepfe button.ja { color: #fff; }
 .fuss { color: var(--text2); font-size: 12.5px; text-align: center; margin: 30px 0 0; }
+
+/* ===== Sperre (PIN + Face ID) ===== */
+#sperre { position: fixed; inset: 0; z-index: 100; background: var(--bg); background-image: var(--stern); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; }
+#sperre[hidden] { display: none; }
+#sperre .zeichen { font-size: 46px; color: var(--akzent); line-height: 1; }
+#sperre h1 { font-weight: normal; color: var(--akzent); margin: 10px 0 4px; font-size: 26px; }
+#sperre p { color: var(--text2); margin: 0 0 16px; font-size: 15px; max-width: 320px; }
+.punkte { display: flex; gap: 14px; margin: 6px 0 22px; }
+.punkte i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--akzent); }
+.punkte i.voll { background: var(--akzent); }
+.punkte.wackel { animation: wackel .35s; }
+@keyframes wackel { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+.tasten { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px; }
+.tasten button { width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--rand); background: var(--bg2); font-size: 28px; }
+.tasten button:active { background: var(--akzent); color: var(--bg); }
+.tasten button.leise { background: none; border: 0; font-size: 15px; color: var(--text2); }
+.faceid { margin-top: 20px; border: 1px solid var(--akzent); background: none; color: var(--akzent); border-radius: 24px; padding: 12px 22px; font-size: 16px; min-height: 48px; }
+.klein-link { margin-top: 14px; background: none; border: 0; color: var(--text2); text-decoration: underline; font-size: 14px; }
 </style>
 </head>
 <body>
+<div id="sperre" hidden></div>
 <header class="kopf">
   <a href="#/" class="logo serif">✦ <span class="lang">Mein Mittelerde-Wiki</span></a>
   <div class="suche">
@@ -209,7 +229,7 @@ a.l:hover { border-bottom-color: var(--link); }
 <script src="data.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.1";
+const VERSION = "0.2";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -260,6 +280,106 @@ const BildDB = {
     return new Promise(ok => { const t = db.transaction("bilder", "readwrite"); t.objectStore("bilder").clear(); t.oncomplete = ok; });
   }
 };
+
+
+// ===== Sperre mit PIN und Face ID =====
+// Hinweis: Die Sperre schützt die Ansicht auf dem Gerät. Die Texte selbst liegen öffentlich auf GitHub.
+const Sperre = {
+  eingabe: "", modus: "", erstePin: "", fehler: 0, sperrBis: 0, versteckt: 0,
+  async hash(pin) {
+    const salz = lade("salz", null) || (() => { const z = crypto.getRandomValues(new Uint8Array(16)).join("."); speichere("salz", z); return z; })();
+    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salz + ":" + pin));
+    return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, "0")).join("");
+  },
+  hatPin: () => !!lade("pin", null),
+  faceIdAn: () => !!lade("faceid", null),
+  faceIdMoeglich: async () => !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()),
+  zeige(modus) {
+    this.modus = modus; this.eingabe = "";
+    const titel = { neu: "PIN festlegen", bestaetigen: "PIN wiederholen", sperre: "Gesperrt", alt: "Bisherige PIN" }[modus];
+    const text = { neu: "Wähle eine 4-stellige PIN. Sie schützt dein Wiki auf diesem Gerät.", bestaetigen: "Gib die gleiche PIN noch einmal ein.",
+      sperre: "Gib deine PIN ein.", alt: "Gib zuerst deine bisherige PIN ein." }[modus];
+    const el = $("#sperre"); el.hidden = false;
+    el.innerHTML = `<div class="zeichen">✦</div><h1 class="serif">${titel}</h1><p id="sp-text">${text}</p>
+      <div class="punkte" id="punkte">${"<i></i>".repeat(4)}</div>
+      <div class="tasten">${[1,2,3,4,5,6,7,8,9].map(n => `<button onclick="Sperre.taste('${n}')">${n}</button>`).join("")}
+        <button class="leise" onclick="Sperre.abbrechen()">${modus !== "sperre" && this.hatPin() ? "Abbrechen" : ""}</button>
+        <button onclick="Sperre.taste('0')">0</button><button class="leise" onclick="Sperre.zurueck()">⌫</button></div>
+      ${modus === "sperre" && this.faceIdAn() ? `<button class="faceid" onclick="Sperre.faceId()">🙂 Mit Face ID entsperren</button>` : ""}
+      ${modus === "sperre" ? `<button class="klein-link" onclick="Sperre.vergessen()">PIN vergessen?</button>` : ""}`;
+  },
+  male() { document.querySelectorAll("#punkte i").forEach((p, i) => p.classList.toggle("voll", i < this.eingabe.length)); },
+  zurueck() { this.eingabe = this.eingabe.slice(0, -1); this.male(); },
+  abbrechen() { if (this.modus !== "sperre" && this.hatPin()) { $("#sperre").hidden = true; zeige(); } },
+  falsch(text) {
+    const p = $("#punkte"); p.classList.remove("wackel"); void p.offsetWidth; p.classList.add("wackel");
+    $("#sp-text").textContent = text; this.eingabe = ""; setTimeout(() => this.male(), 300);
+  },
+  async taste(z) {
+    if (Date.now() < this.sperrBis) { $("#sp-text").textContent = "Zu viele Versuche. Bitte " + Math.ceil((this.sperrBis - Date.now()) / 1000) + " Sekunden warten."; return; }
+    if (this.eingabe.length >= 4) return;
+    this.eingabe += z; this.male();
+    if (this.eingabe.length < 4) return;
+    const pin = this.eingabe;
+    if (this.modus === "neu") { this.erstePin = pin; setTimeout(() => this.zeige("bestaetigen"), 200); }
+    else if (this.modus === "bestaetigen") {
+      if (pin !== this.erstePin) return this.falsch("Die PINs stimmen nicht überein. Nochmals versuchen.");
+      speichere("pin", await this.hash(pin)); this.entsperren();
+      if (!this.faceIdAn() && await this.faceIdMoeglich()) setTimeout(() => this.faceIdFrage(), 300);
+    } else {
+      if (await this.hash(pin) === lade("pin", "")) {
+        this.fehler = 0;
+        if (this.modus === "alt") this.zeige("neu"); else this.entsperren();
+      } else {
+        this.fehler++;
+        if (this.fehler >= 5) { this.sperrBis = Date.now() + 30000; this.fehler = 0; return this.falsch("Zu viele Versuche. Bitte 30 Sekunden warten."); }
+        this.falsch("Falsche PIN. Noch " + (5 - this.fehler) + " Versuche.");
+      }
+    }
+  },
+  entsperren() { $("#sperre").hidden = true; $("#sperre").innerHTML = ""; sessionStorage.setItem("arda:offen", "1"); zeige(); },
+  // Face ID einrichten: der Browser legt einen Schlüssel (Passkey) auf diesem Gerät an
+  async faceIdEinrichten() {
+    try {
+      const c = await navigator.credentials.create({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: "Arda-Wiki" },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "arda-wiki", displayName: "Mein Mittelerde-Wiki" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        timeout: 60000, attestation: "none" } });
+      speichere("faceid", btoa(String.fromCharCode(...new Uint8Array(c.rawId))));
+      alert("Face ID ist eingeschaltet.");
+    } catch (e) { alert("Face ID konnte nicht eingerichtet werden. Du kannst weiterhin die PIN verwenden."); }
+    if (location.hash.includes("einst")) zeige();
+  },
+  async faceId() {
+    try {
+      const id = Uint8Array.from(atob(lade("faceid", "")), c => c.charCodeAt(0));
+      await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: [{ type: "public-key", id }], userVerification: "required", timeout: 60000 } });
+      this.entsperren();
+    } catch (e) { $("#sp-text").textContent = "Face ID hat nicht geklappt. Bitte PIN eingeben."; }
+  },
+  faceIdFrage() {
+    if (confirm("Möchtest du das Wiki künftig auch mit Face ID entsperren?")) this.faceIdEinrichten();
+  },
+  vergessen() {
+    if (!confirm("PIN zurücksetzen? Dabei werden deine Merkliste, der Verlauf und deine eigenen Bilder auf diesem Gerät gelöscht. Die Wiki-Texte bleiben.")) return;
+    ["pin", "faceid", "salz", "merk", "zuletzt"].forEach(k => localStorage.removeItem("arda:" + k));
+    BildDB.leeren().then(() => this.zeige("neu"));
+  },
+  // Beim Start: PIN festlegen oder entsperren
+  start() {
+    if (!this.hatPin()) return this.zeige("neu");
+    if (sessionStorage.getItem("arda:offen") !== "1") return this.zeige("sperre");
+  }
+};
+// Nach 2 Minuten im Hintergrund wieder sperren
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) Sperre.versteckt = Date.now();
+  else if (Sperre.hatPin() && Sperre.versteckt && Date.now() - Sperre.versteckt > 120000) { sessionStorage.removeItem("arda:offen"); Sperre.zeige("sperre"); }
+});
 
 // ===== Stil (A Pergament & Gold = Standard) =====
 const STILE = {
@@ -409,6 +529,11 @@ function einstellungen() {
   return `<h1 class="kopfz serif">⚙️ Einstellungen</h1>
   <div class="box"><h2>Aussehen</h2><div class="stile">${Object.entries(STILE).map(([k, v]) =>
     `<button class="stilwahl ${s === k ? "an" : ""}" onclick="setzeStil('${k}');zeige()"><b>${k}</b> · ${v.name}${k === "A" ? "<br><small>Standard</small>" : ""}<div class="farben">${v.farben.map(f => `<i style="background:${f}"></i>`).join("")}</div></button>`).join("")}</div></div>
+  <div class="box"><h2>🔒 Sperre</h2><p>Das Wiki ist mit einer PIN geschützt${Sperre.faceIdAn() ? " und lässt sich mit Face ID entsperren" : ""}. Nach 2 Minuten im Hintergrund sperrt es sich wieder.</p>
+  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="Sperre.zeige('alt')">PIN ändern</button>
+  ${Sperre.faceIdAn() ? `<button onclick="speichere('faceid',null);localStorage.removeItem('arda:faceid');zeige()">Face ID ausschalten</button>` : `<button onclick="Sperre.faceIdEinrichten()">🙂 Face ID einschalten</button>`}
+  <button onclick="sessionStorage.removeItem('arda:offen');Sperre.zeige('sperre')">Jetzt sperren</button></div>
+  <p style="font-size:13px;color:var(--text2);margin-top:10px">Ehrlich gesagt: Die Sperre schützt die Ansicht auf deinen Geräten. Die Wiki-Texte liegen öffentlich auf GitHub; deine Bilder und Listen dagegen nur auf dem Gerät.</p></div>
   <div class="box"><h2>Deine Daten</h2><p>Merkliste, «Zuletzt gelesen» und deine Bilder sind nur auf diesem Gerät gespeichert. Sie werden nicht ins Internet hochgeladen. Auf Handy und PC sind sie deshalb getrennt.</p>
   <div class="zeile-knoepfe" style="justify-content:flex-start"><button onclick="allesLoeschen()">🗑️ Meine Daten auf diesem Gerät löschen</button></div></div>
   <div class="box"><h2>Über dieses Wiki</h2><p>Privates Wiki für den Eigengebrauch. Alle Texte sind eigene Zusammenfassungen. Tolkiens Werke und die Verfilmungen sind urheberrechtlich geschützt; eigene Bilder bleiben auf deinem Gerät.</p><p>Version ${VERSION}</p></div>`;
@@ -507,6 +632,7 @@ document.head.appendChild(css);
 
 window.addEventListener("hashchange", zeige);
 zeige();
+Sperre.start();
 
 // Offline-Betrieb (App-Symbol auf dem Handy)
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
