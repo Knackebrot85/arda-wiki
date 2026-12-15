@@ -321,6 +321,22 @@ a.l.blk { display: block; padding: 4px 0; }
 .fam-und { color: #b0503c; }
 .fam-linie { width: 2px; height: 14px; background: var(--seite-rand); margin: 4px 0 0 22px; }
 .baum .person.hl { outline: 3px solid #d9a521; box-shadow: 0 0 0 6px rgba(217,165,33,.25); }
+
+/* Stammbaum zum Aufklappen */
+.fb-teil { margin: 10px 0; }
+.fb-teil > b { display: block; margin-bottom: 6px; color: var(--gold, #b8862b); }
+.fb-baum, .fb-baum ul { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid rgba(184,134,43,.35); }
+.fb-baum { padding-left: 12px; }
+.fb-baum li { margin: 6px 0; }
+.fb-k, details.fb > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+details.fb > summary { cursor: pointer; list-style: none; justify-content: flex-start; padding: 0; background: none; border: 0; font: inherit; }
+details.fb > summary::-webkit-details-marker { display: none; }
+.fb-plus { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold, #b8862b); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.fb-plus::before { content: "+"; }
+details.fb[open] > summary .fb-plus::before { content: "–"; }
+details.fb > summary small { opacity: .65; }
+.fb-partner { font-size: 13px; opacity: .8; }
+.fb-ich { margin: 8px 0; padding-left: 12px; }
 </style>
 </head>
 <body>
@@ -360,7 +376,7 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "1.9";
+const VERSION = "2.0";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -419,6 +435,29 @@ function familienBox(s) {
     ${f.h2 ? `<p class="hinweis">${verlinke(f.h2)}</p>` : ""}
     ${baum ? `<button class="knopf gold" style="margin-top:10px" onclick="BAUM_HL='${s.id}';location.hash='#/baum/${baum.id}'">🌳 Im Stammbaum «${esc(baum.titel)}» zeigen</button>` : ""}
   </div>`;
+}
+// ===== Stammbaum zum Aufklappen: nach oben (Vorfahren) und nach unten (Nachkommen) =====
+function famName(x) { return NACH_ID[x] ? `<a class="fam-p mit" href="#/s/${x}">${esc(NACH_ID[x].titel)}</a>` : `<span class="fam-p">${esc(x)}</span>`; }
+function famPartner(x) { const p = (FAM[x] || {}).p; return p ? ` <span class="fb-partner">♡ ${NACH_ID[p] ? `<a href="#/s/${p}">${esc(NACH_ID[p].titel)}</a>` : esc(p)}</span>` : ""; }
+// Eine Person im Baum; hat sie weitere Generationen, gibt es ein «+» zum Aufklappen
+function fbKnoten(x, richtung, tiefe, gesehen) {
+  const weiter = tiefe < 15 && !gesehen.has(x) ? (richtung === "auf" ? ((FAM[x] || {}).e || []).filter(e => !/^nicht/.test(e)) : famKinder(x)) : [];
+  const g2 = new Set(gesehen); g2.add(x);
+  const kopf = `${famName(x)}${famPartner(x)}`;
+  if (!weiter.length) return `<li><div class="fb-k">${kopf}</div></li>`;
+  const was = richtung === "auf" ? "Eltern" : `Kinder (${weiter.length})`;
+  return `<li><details class="fb"><summary><span class="fb-plus"></span>${kopf} <small>${was}</small></summary>
+    <ul>${weiter.map(y => fbKnoten(y, richtung, tiefe + 1, g2)).join("")}</ul></details></li>`;
+}
+function famBaum(s) {
+  if (typeof FAM === "undefined" || !["person", "film_figur", "wesen"].includes(s.art)) return "";
+  const eltern = ((FAM[s.id] || {}).e || []).filter(e => !/^nicht/.test(e)); const kinder = famKinder(s.id);
+  if (!eltern.length && !kinder.length) return "";
+  const g = new Set([s.id]);
+  return `<p class="hinweis">Tippe auf «+», um weitere Generationen aufzuklappen.</p>
+    ${eltern.length ? `<div class="fb-teil"><b>⬆ Vorfahren</b><ul class="fb-baum">${eltern.map(x => fbKnoten(x, "auf", 1, g)).join("")}</ul></div>` : ""}
+    <div class="fb-ich"><span class="fam-p ich">${esc(s.titel)}</span>${famPartner(s.id)}</div>
+    ${kinder.length ? `<div class="fb-teil"><b>⬇ Nachkommen</b><ul class="fb-baum">${kinder.map(x => fbKnoten(x, "ab", 1, g)).join("")}</ul></div>` : ""}`;
 }
 const absaetze = (t) => t.split(/\n\n/).map(p => `<p>${verlinke(p).replace(/\n/g, "<br>")}</p>`).join("");
 
@@ -836,6 +875,7 @@ function seite(s) {
     ...teile.map((t, i) => KLAPP("t" + i, esc(t.t), absaetze(t.x))),
     `<div class="nur-handy">${KLAPP("steck", "📋 Steckbrief", info)}</div>`,
     KLAPP("fam", "👪 Familie", fam.trim() ? fam : ""),
+    KLAPP("fbaum", "🌳 Stammbaum (Vorfahren und Nachkommen)", famBaum(s)),
     KLAPP("zeit", "⏳ In der Zeitleiste", ev.map(e => `<p class="ev">${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> ` : ""}${esc(e.text)}</p>`).join("")),
     KLAPP("erw", `🔗 Wird erwähnt in (${zurueck.length})`, zurueck.map(x => `<a class="l blk" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")),
     KLAPP("mehr", "📚 Mehr lesen", mehrLesen(s).replace(/^<div class="abschnitt"><b>📚 Mehr lesen<\/b>/, "").replace(/<\/div>$/, "").replace(/class="l"/g, 'class="l blk"'))

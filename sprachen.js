@@ -484,93 +484,209 @@ function uebersetze(text, von, nach) {
 }
 
 // ---------- Tengwar (Schrift: Alcarin Tengwar, Zeichen im CSUR-Bereich U+E000) ----------
-const TW = { t: 0xE000, p: 0xE001, tsch: 0xE002, k: 0xE003, d: 0xE004, b: 0xE005, dsch: 0xE006, g: 0xE007, th: 0xE008, f: 0xE009, sch: 0xE00A, ch: 0xE00B, dh: 0xE00C, v: 0xE00D,
-  n: 0xE010, m: 0xE011, ng: 0xE012, rk: 0xE014, w: 0xE015, rv: 0xE018, l: 0xE01A, ll: 0xE01B, s: 0xE01C, sn: 0xE01D, z: 0xE01E, h: 0xE020, j: 0xE022, kurz: 0xE02E, lang: 0xE02C };
-const TEHTA = { a: 0xE040, e: 0xE046, i: 0xE044, o: 0xE04A, u: 0xE04C };
+// Regeln nach dem Tengwar-Handbuch von Tecendil (tecendil.com/tengwar-handbook).
+// Drei Schreibweisen («Modi»):
+//   q = Quenya (klassisch): Vokal steht über dem Zeichen DAVOR, Spalte 3 = k-Laute
+//   s = Sindarin (Modus von Gondor): Vokal steht über dem Zeichen DANACH, Spalte 4 = k-Laute
+//   a = Allgemein für Deutsch und Englisch: wie Sindarin, mit eigenen Zeichen für sch, ch, tsch
+const TN = { tinco: 0xE000, parma: 0xE001, calma: 0xE002, quesse: 0xE003, ando: 0xE004, umbar: 0xE005, anga: 0xE006, ungwe: 0xE007,
+  sule: 0xE008, formen: 0xE009, harma: 0xE00A, hwesta: 0xE00B, anto: 0xE00C, ampa: 0xE00D, anca: 0xE00E, unque: 0xE00F,
+  numen: 0xE010, malta: 0xE011, noldo: 0xE012, nwalme: 0xE013, ore: 0xE014, vala: 0xE015, anna: 0xE016, vilya: 0xE017,
+  romen: 0xE018, arda: 0xE019, lambe: 0xE01A, alda: 0xE01B, silme: 0xE01C, silmeN: 0xE01D, esse: 0xE01E, esseN: 0xE01F,
+  hyarmen: 0xE020, hwestaS: 0xE021, yanta: 0xE022, ure: 0xE023, lang: 0xE02C, kurz: 0xE02E };
+const TW = TN; // alter Name, falls noch irgendwo gebraucht
+const TEHTA = { a: 0xE040, e: 0xE046, i: 0xE044, o: 0xE04A, u: 0xE04C, y: 0xE042 };
 const DOPPEL = 0xE051, NASAL = 0xE050;
 const chr = (c) => String.fromCodePoint(c);
-// Text in Laute zerlegen
-function laute(wort) {
-  let w = wort.toLowerCase().normalize("NFC")
-    .replace(/ä/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss")
-    .replace(/[ëè]/g, "e").replace(/[ïì]/g, "i").replace(/c(?![h])/g, "k").replace(/qu/g, "kw").replace(/x/g, "ks").replace(/y/g, "i");
+
+// Buchstaben-Gruppen je Modus (längste zuerst) → Name des Zeichens (oder Liste von Zeichen)
+const TMODI = {
+  q: { name: "Quenya (klassisch)", vokalDavor: true,
+    k: { nqu: "unque", ngw: "ungwe", qu: "quesse", kw: "quesse", nc: "anca", nk: "anca", nt: "anto", mp: "ampa", nd: "ando", mb: "umbar",
+      ng: "anga", "ñw": "nwalme", nw: "nwalme", hw: "hwesta", th: "sule", ll: "alda", ss: "esse", t: "tinco", p: "parma", c: "calma", k: "calma",
+      d: "ando", b: "umbar", g: "anga", f: "formen", n: "numen", m: "malta", "ñ": "noldo", v: "vala", w: "vilya", y: "anna", l: "lambe",
+      s: "silme", z: "esse", x: ["calma", "silme"], j: "anna" },
+    rueck: { tinco: "t", parma: "p", calma: "c", quesse: "qu", ando: "nd", umbar: "mb", anga: "ng", ungwe: "ngw", sule: "th", formen: "f", harma: "h",
+      hwesta: "hw", anto: "nt", ampa: "mp", anca: "nc", unque: "nqu", numen: "n", malta: "m", noldo: "ñ", nwalme: "ñw", ore: "r", romen: "r",
+      vala: "v", anna: "y", vilya: "w", lambe: "l", alda: "ll", silme: "s", silmeN: "s", esse: "ss", esseN: "ss", hyarmen: "h", yanta: "y", ure: "u", arda: "rd" },
+    diph: { ai: "yanta", oi: "yanta", ui: "yanta", au: "ure", eu: "ure", iu: "ure" } },
+  s: { name: "Sindarin (Gondor)", vokalDavor: false,
+    k: { ch: "hwesta", dh: "anto", th: "sule", ph: "formen", rh: "arda", lh: "alda", hw: "hwestaS", ng: "nwalme", ss: "esse",
+      t: "tinco", p: "parma", c: "quesse", k: "quesse", d: "ando", b: "umbar", g: "ungwe", f: "formen", v: "ampa", n: "numen", m: "malta",
+      l: "lambe", s: "silme", h: "hyarmen", w: "vala", z: "esse", j: "yanta", x: ["quesse", "silme"] },
+    rueck: { tinco: "t", parma: "p", calma: "c", quesse: "c", ando: "d", umbar: "b", anga: "g", ungwe: "g", sule: "th", formen: "ph", harma: "ch",
+      hwesta: "ch", anto: "dh", ampa: "v", numen: "n", malta: "m", nwalme: "ng", noldo: "ng", ore: "r", romen: "r", arda: "rh", lambe: "l", alda: "lh",
+      silme: "s", silmeN: "s", esse: "ss", esseN: "ss", hyarmen: "h", hwestaS: "hw", vala: "w", yanta: "i", ure: "u", anna: "i", vilya: "w" },
+    diph: { ai: "yanta", ei: "yanta", ui: "yanta", au: "vala", aw: "vala" } },
+  a: { name: "Allgemein (Deutsch/Englisch)", vokalDavor: false,
+    k: { tsch: "calma", dsch: "anga", sch: "harma", sh: "harma", ch: "hwesta", th: "sule", dh: "anto", ph: "formen", ng: "nwalme", ck: "quesse",
+      qu: ["quesse", "vala"], ss: "esse", t: "tinco", p: "parma", k: "quesse", c: "quesse", d: "ando", b: "umbar", g: "ungwe", f: "formen",
+      v: "ampa", w: "vala", n: "numen", m: "malta", l: "lambe", s: "silme", z: ["tinco", "silme"], x: ["quesse", "silme"], h: "hyarmen", j: "yanta" },
+    rueck: { tinco: "t", parma: "p", calma: "tsch", quesse: "k", ando: "d", umbar: "b", anga: "dsch", ungwe: "g", sule: "th", formen: "f",
+      harma: "sch", hwesta: "ch", anto: "dh", ampa: "v", numen: "n", malta: "m", nwalme: "ng", ore: "r", romen: "r", lambe: "l", alda: "ll",
+      silme: "s", silmeN: "s", esse: "ss", esseN: "ss", hyarmen: "h", vala: "w", yanta: "j", ure: "u", anna: "j", vilya: "w", hwestaS: "hw", arda: "rh" },
+    diph: {} },
+};
+const VOKALE = "aeiouyáéíóúý";
+const LANG_ZU_KURZ = { á: "a", é: "e", í: "i", ó: "o", ú: "u", ý: "y" };
+let T_MODUS = "s";
+const istVokal = (x) => !!x && x.length === 1 && VOKALE.includes(x) && !(T_MODUS === "q" && x === "y");
+
+// Wort in Buchstaben-Gruppen zerlegen (nach der Liste des Modus)
+function tZerlege(wort, modus) {
+  const M = TMODI[modus]; T_MODUS = modus;
+  let w = wort.toLowerCase().normalize("NFC").replace(/[âäëïöüû]/g, (c) => ({ â: "á", ê: "é", î: "í", ô: "ó", û: "ú", ä: modus === "a" ? "e" : "a", ë: "e", ï: "i", ö: "o", ü: modus === "a" ? "u" : "y" }[c]))
+    .replace(/ê/g, "é").replace(/ß/g, "ss").replace(/['’]/g, "");
+  if (modus === "a") w = w.replace(/y/g, "i").replace(/ie/g, "i");
+  if (modus === "q") w = w.replace(/^h(?=[lr])/, "");
+  const gruppen = Object.keys(M.k).sort((x, y) => y.length - x.length);
   const out = [];
-  const mehr = ["tsch", "sch", "dsch", "th", "dh", "ch", "ng", "ph", "ll", "ss"];
   for (let i = 0; i < w.length;) {
-    const m = mehr.find(x => w.startsWith(x, i));
-    if (m) { out.push(m === "ph" ? "f" : m === "ss" ? "z" : m); i += m.length; continue; }
+    if (istVokal(w[i])) { out.push(w[i]); i++; continue; }
+    if (w[i] === "r") { out.push("r"); i++; continue; }
+    if (w[i] === "h" && modus === "q") { out.push("h"); i++; continue; }
+    const g = gruppen.find(x => w.startsWith(x, i));
+    if (g) { out.push(g); i += g.length; continue; }
     out.push(w[i]); i++;
   }
   return out;
 }
-const VOK = /^[aeiouáéíóúâêîôû]$/;
-const kurzVokal = (v) => ({ á: "a", é: "e", í: "i", ó: "o", ú: "u", â: "a", ê: "e", î: "i", ô: "o", û: "u" }[v] || v);
-const istLang = (v) => /[áéíóúâêîôû]/.test(v);
+
+// Ein Konsonant als Zeichen (mit Strichen für doppelt und n/m davor)
+function tKons(L, i, modus, wortAnfang) {
+  const M = TMODI[modus]; const x = L[i]; const nach = L[i + 1];
+  let name;
+  if (x === "r") name = modus === "s" ? (i === L.length - 1 ? "ore" : "romen") : (istVokal(nach) ? "romen" : "ore");
+  else if (x === "h" && modus === "q") name = wortAnfang ? "hyarmen" : "harma";
+  else if (x === "f" && modus === "s" && i === L.length - 1) name = "ampa"; // Sindarin: f am Wortende klingt wie v
+  else name = M.k[x];
+  if (!name) return null;
+  const namen = Array.isArray(name) ? name : [name];
+  let txt = namen.map(n => chr(TN[n])).join(""); let len = 1; let letzter = namen[namen.length - 1];
+  // gleicher Konsonant zweimal: Strich darunter (Sindarin: nn/mm Strich darüber)
+  if (nach === x && !Array.isArray(name)) {
+    txt += chr(modus !== "q" && (x === "n" || x === "m") ? NASAL : DOPPEL); len = 2;
+  }
+  return { txt, len, letzter };
+}
+// Nasal davor (nur Sindarin/Allgemein): n oder m vor t, d, p, b, c, k, g → Strich über dem Zeichen
+function tNasal(L, i, modus) {
+  if (modus === "q") return null;
+  const x = L[i], n = L[i + 1];
+  if ((x === "n" && ["t", "d", "c", "k", "g", "ch", "th", "dh", "tsch", "dsch"].includes(n)) || (x === "m" && ["p", "b", "ph", "f", "v"].includes(n))) {
+    const k = tKons(L, i + 1, modus, false); if (!k) return null;
+    return { txt: k.txt + chr(NASAL), len: 1 + k.len, letzter: k.letzter };
+  }
+  return null;
+}
+// Vokalzeichen auf einem Träger
+const tTraeger = (v) => LANG_ZU_KURZ[v] ? chr(TN.lang) + chr(TEHTA[LANG_ZU_KURZ[v]]) : chr(TN.kurz) + chr(TEHTA[v]);
+// Silme/Esse mit Vokal darüber: gespiegelte Form
+const tSpiegel = (txt) => txt.replace(chr(TN.silme), chr(TN.silmeN)).replace(chr(TN.esse), chr(TN.esseN));
+
 function tengwarWort(wort, modus) {
-  const L = laute(wort); let erg = "";
-  const kons = (x, nachher) => {
-    if (x === "r") return chr(nachher && VOK.test(nachher) ? TW.rv : TW.rk);
-    if (TW[x] !== undefined) return chr(TW[x]);
-    if (x === "c") return chr(TW.k);
-    return null;
-  };
-  const vokalZeichen = (v) => istLang(v) ? chr(TW.lang) + chr(TEHTA[kurzVokal(v)]) : null;
-  if (modus === "s") {
-    // Sindarin-Modus: Vokal steht über dem FOLGENDEN Konsonanten
+  if (!TMODI[modus]) modus = "s";
+  T_MODUS = modus;
+  const M = TMODI[modus]; const L = tZerlege(wort, modus); let erg = "";
+  if (M.vokalDavor) {
+    // QUENYA: der Vokal kommt über das Zeichen davor
+    let offen = false; // letztes Zeichen ist ein Konsonant ohne Vokal
     for (let i = 0; i < L.length; i++) {
       const x = L[i];
-      if (VOK.test(x)) {
-        const n = L[i + 1];
-        if (!istLang(x) && n && !VOK.test(n) && kons(n, L[i + 2])) { erg += kons(n, L[i + 2]) + chr(TEHTA[x]); i++; if (L[i + 1] === n) { erg += chr(DOPPEL); i++; } }
-        else erg += vokalZeichen(x) || chr(TW.kurz) + chr(TEHTA[kurzVokal(x)]);
-      } else { const k = kons(x, L[i + 1]); if (k) { erg += k; if (L[i + 1] === x) { erg += chr(DOPPEL); i++; } } else erg += x; }
+      if (istVokal(x)) {
+        const d = M.diph[x + L[i + 1]];
+        if (d && !istVokal(L[i + 2])) {
+          // Doppellaut (ai, au …): Vokal über Yanta bzw. Úre – aber zuerst über offenen Konsonanten
+          if (offen) erg += chr(TEHTA[x]) + chr(TN[d]); else erg += chr(TN[d]) + chr(TEHTA[x]);
+          i++; offen = false; continue;
+        }
+        if (offen && !LANG_ZU_KURZ[x]) { erg = erg.replace(/[]$/, (c) => tSpiegel(c)) + chr(TEHTA[x]); }
+        else erg += tTraeger(x);
+        offen = false;
+      } else {
+        const k = tKons(L, i, modus, i === 0);
+        if (k) { erg += k.txt; i += k.len - 1; offen = true; } else { erg += x; offen = false; }
+      }
     }
     return erg;
   }
-  // Quenya-/Allgemein-Modus: Vokal steht über dem VORHERGEHENDEN Konsonanten
-  let letzterKons = false;
+  // SINDARIN / ALLGEMEIN: der Vokal kommt über das Zeichen danach
   for (let i = 0; i < L.length; i++) {
     const x = L[i];
-    if (VOK.test(x)) {
-      if (letzterKons && !istLang(x)) {
-        // s mit Vokal darüber: gespiegeltes Silme verwenden
-        if (erg.endsWith(chr(TW.s))) erg = erg.slice(0, -1) + chr(TW.sn);
-        erg += chr(TEHTA[x]);
-      } else erg += vokalZeichen(x) || chr(TW.kurz) + chr(TEHTA[kurzVokal(x)]);
-      letzterKons = false;
-    } else {
-      // n/m vor Konsonant: Nasalstrich über dem nächsten Zeichen
-      if ((x === "n" || x === "m") && L[i + 1] && !VOK.test(L[i + 1]) && ["t", "p", "k", "d", "b", "g"].includes(L[i + 1])) {
-        erg += kons(L[i + 1], L[i + 2]) + chr(NASAL); i++; letzterKons = true; continue;
+    if (istVokal(x)) {
+      // i am Wortanfang vor Vokal = j-Laut (Sindarin: Ioreth, Iarwain)
+      if (modus === "s" && x === "i" && i === 0 && istVokal(L[1])) { erg += chr(TN.yanta); continue; }
+      const d = M.diph[x + L[i + 1]];
+      if (d && !istVokal(L[i + 2])) { erg += chr(TN[d]) + chr(TEHTA[x]); i++; continue; }
+      const n = L[i + 1];
+      if (!LANG_ZU_KURZ[x] && n && !istVokal(n)) {
+        const k = tNasal(L, i + 1, modus) || tKons(L, i + 1, modus, false);
+        if (k) { erg += (/^[]/.test(k.txt) ? tSpiegel(k.txt) : k.txt) + chr(TEHTA[x]); i += k.len; continue; }
       }
-      const k = kons(x, L[i + 1]);
-      if (k) { erg += k; if (L[i + 1] === x) { erg += chr(DOPPEL); i++; } letzterKons = true; } else { erg += x; letzterKons = false; }
+      erg += tTraeger(x);
+    } else {
+      const k = tNasal(L, i, modus) || tKons(L, i, modus, i === 0);
+      if (k) { erg += k.txt; i += k.len - 1; } else erg += x;
     }
   }
   return erg;
 }
-const tengwar = (text, modus) => text.split(/(\s+|[.,!?;:«»"'-])/).map(t => /^\s+$/.test(t) || !t ? t : /^[.,!?;:«»"'-]$/.test(t) ? t.replace(/[,;:]/g, "⁘").replace(/[.!?]/g, " ⁘⁘") : tengwarWort(t, modus)).join("");
+const tengwar = (text, modus) => text.split(/(\s+|[.,!?;:«»"-])/).map(t => /^\s+$/.test(t) || !t ? t : /^[.,!?;:«»"-]$/.test(t) ? t.replace(/[,;:]/g, "⁘").replace(/[.!?]/g, " ⁘⁘") : tengwarWort(t, modus)).join("");
 
-// Rückweg: Tengwar-Zeichen → lateinische Buchstaben
-const TW_RUECK = Object.fromEntries(Object.entries(TW).map(([k, v]) => [v, { rk: "r", rv: "r", sn: "s", z: "ss", kurz: "", lang: "" }[k] ?? k]));
+// Rückweg: Tengwar-Zeichen → lateinische Buchstaben (je nach Modus)
 const TEHTA_RUECK = Object.fromEntries(Object.entries(TEHTA).map(([k, v]) => [v, k]));
+const TN_NAME = Object.fromEntries(Object.entries(TN).map(([k, v]) => [v, k]));
+const LANG_VOKAL = { a: "á", e: "é", i: "í", o: "ó", u: "ú", y: "ý" };
 function tengwarLesen(text, modus) {
-  const cs = [...text].map(c => c.codePointAt(0)); let erg = "";
+  if (!TMODI[modus]) modus = "s";
+  const M = TMODI[modus]; const cs = [...text].map(c => c.codePointAt(0)); let erg = "";
   for (let i = 0; i < cs.length; i++) {
-    const c = cs[i];
-    if (TW_RUECK[c] !== undefined) {
-      let b = TW_RUECK[c]; let vok = "";
-      const lang = c === TW.lang;
-      while (i + 1 < cs.length && (TEHTA_RUECK[cs[i + 1]] || cs[i + 1] === DOPPEL || cs[i + 1] === NASAL)) {
-        const n = cs[++i];
-        if (TEHTA_RUECK[n]) vok = TEHTA_RUECK[n] + (lang ? TEHTA_RUECK[n] : "");
-        else if (n === DOPPEL) b = b + b; else if (n === NASAL) b = (/[pb]/.test(b) ? "m" : "n") + b;
-      }
-      erg += modus === "s" ? vok + b : b + vok;
-    } else if (TEHTA_RUECK[c]) erg += TEHTA_RUECK[c];
-    else erg += c === 0x2058 ? "," : String.fromCodePoint(c);
+    const name = TN_NAME[cs[i]];
+    if (!name) { erg += TEHTA_RUECK[cs[i]] || String.fromCodePoint(cs[i]); continue; }
+    let b = name === "kurz" || name === "lang" ? "" : (M.rueck[name] ?? ""); let vok = "", doppel = false, nasal = false;
+    while (i + 1 < cs.length && (TEHTA_RUECK[cs[i + 1]] || cs[i + 1] === DOPPEL || cs[i + 1] === NASAL)) {
+      const n = cs[++i];
+      if (TEHTA_RUECK[n]) vok = TEHTA_RUECK[n]; else if (n === DOPPEL) doppel = true; else nasal = true;
+    }
+    if (name === "lang" && vok) { erg += LANG_VOKAL[vok]; continue; }
+    if (name === "kurz") { erg += vok; continue; }
+    if (doppel) b = b.length === 1 ? b + b : b;
+    if (nasal) b = (name === "numen" || name === "malta") ? b + b : (/^(p|b|ph|f|v)/.test(b) ? "m" : "n") + b;
+    // Doppellaute: Vokal auf Yanta/Úre (Sindarin auch Vala)
+    if (vok && (name === "yanta" || name === "ure" || (modus === "s" && name === "vala"))) { erg += vok + (name === "yanta" ? "i" : "u"); continue; }
+    erg += M.vokalDavor ? b + vok : vok + b;
   }
   return erg.replace(/⁘⁘/g, ".").replace(/⁘/g, ",");
+}
+// Kurze Erklärung je Modus und Regel-Übersicht (nach Tecendil)
+const T_HINWEIS = {
+  q: "Quenya: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring). nd, mb, nt, mp haben eigene Zeichen. ",
+  s: "Sindarin (Modus von Gondor): Der Vokal steht über dem Zeichen danach (wie am Tor von Moria). ",
+  a: "Allgemein: Für Deutsch und Englisch, Vokal über dem Zeichen danach. Umlaute werden vereinfacht (ä→e, ü→u). ",
+};
+function tRegeln() {
+  const z = (t) => `<span class="teng" style="font-size:24px">${tengwar(t, UE.sMod)}</span>`;
+  const R = {
+    q: [["Vokal über dem Zeichen davor", "Elen " + "→ " + z("elen")], ["Langer Vokal: langer Träger", "á, é, í, ó, ú " + z("á")], ["nd, mb, ng, nt, mp, nc: eigene Zeichen", z("nd") + " " + z("mb") + " " + z("nt") + " " + z("mp")],
+      ["k/c = Calma, qu = Quesse", z("c") + " " + z("qu")], ["r vor Vokal = Rómen, sonst Óre", z("ra") + " " + z("ar")], ["ai, oi, ui auf Yanta · au, eu, iu auf Úre", z("ai") + " " + z("au")],
+      ["Doppelt: Strich darunter, ll = Alda, ss = Esse", z("tt") + " " + z("ll") + " " + z("ss")], ["h am Anfang = Hyarmen, sonst Harma", z("h") + " " + z("aha")]],
+    s: [["Vokal über dem Zeichen danach", "Ered " + "→ " + z("ered")], ["Langer Vokal: langer Träger", z("á")], ["n/m vor t, d, c, g, p, b: Strich darüber", z("nd") + " " + z("mb")],
+      ["c/k = Quesse, g = Ungwe, ch = Hwesta", z("c") + " " + z("g") + " " + z("ch")], ["dh = Anto, v und f am Ende = Ampa", z("dh") + " " + z("v")], ["ng = Ñwalme, rh = Arda, lh = Alda", z("ng") + " " + z("rh") + " " + z("lh")],
+      ["ai, ei, ui auf Yanta · au auf Vala", z("ai") + " " + z("au")], ["y hat zwei Punkte", z("ny")], ["i am Wortanfang vor Vokal = Yanta", "Ioreth " + z("ioreth")]],
+    a: [["Vokal über dem Zeichen danach", z("rom")], ["sch, ch, tsch, th: eigene Zeichen", z("sch") + " " + z("ch") + " " + z("tsch") + " " + z("th")],
+      ["r vor Vokal = Rómen, sonst Óre", z("ra") + " " + z("ar")], ["z = t + s, x = k + s", z("z") + " " + z("x")], ["n/m vor Konsonant: Strich darüber", z("nd")]],
+  };
+  return `<details class="klapp"><summary>Schreibregeln dieses Modus</summary>${(R[UE.sMod] || []).map(([a, b]) => `<div class="ue-regel"><b>${a}</b><span>${b}</span></div>`).join("")}
+    <p class="hinweis">Nach dem <a href="https://www.tecendil.com/tengwar-handbook/" target="_blank" rel="noopener">Tengwar-Handbuch von Tecendil</a>. Für schwierige Fälle: <a href="https://www.tecendil.com/" target="_blank" rel="noopener">Tecendil-Umschreiber</a>.</p></details>`;
+}
+// Tasten für den Rückweg (je nach Modus)
+function tengwarTasten(modus) {
+  const M = TMODI[modus] || TMODI.s; const gesehen = new Set(); const t = [];
+  for (const [name, l] of Object.entries(M.rueck)) { if (["silmeN", "esseN"].includes(name) || gesehen.has(name)) continue; gesehen.add(name); t.push([chr(TN[name]), l]); }
+  t.push([chr(TN.kurz), "Träger"], [chr(TN.lang), "lang"]);
+  for (const [k, v] of Object.entries(TEHTA)) t.push([chr(TN.kurz) + chr(v), k, chr(v)]);
+  t.push([chr(TN.kurz) + chr(DOPPEL), "doppelt", chr(DOPPEL)], [chr(TN.kurz) + chr(NASAL), "n davor", chr(NASAL)]);
+  return t;
 }
 
 // ---------- Zwergen-Runen wie in «Der Hobbit» (altenglische Runen, Unicode) ----------
@@ -717,12 +833,13 @@ function uebersetzer() {
     const fertig = UE.rueck ? S.rueck(ein) : S.hin(ein);
     inhalt = `
     <div class="ue-zeile"><select onchange="UE.schrift=this.value;UE.rueck=false;UE.text='';zeige()">${Object.entries(SCHRIFTEN).map(([k, x]) => `<option value="${k}" ${k === UE.schrift ? "selected" : ""}>${x.name}</option>`).join("")}</select>
-    ${istT ? `<select onchange="UE.sMod=this.value;zeige()"><option value="s" ${UE.sMod === "s" ? "selected" : ""}>Sindarin-Art</option><option value="q" ${UE.sMod === "q" ? "selected" : ""}>Quenya-Art (auch für Deutsch)</option></select>` : ""}</div>
+    ${istT ? `<select onchange="UE.sMod=this.value;zeige()">${Object.entries(TMODI).map(([k, m]) => `<option value="${k}" ${UE.sMod === k ? "selected" : ""}>${m.name}</option>`).join("")}</select>` : ""}</div>
     <div class="ue-zeile"><button class="knopf ${!UE.rueck ? "gold" : ""}" onclick="UE.rueck=false;UE.text='';zeige()">Unsere Schrift → ${S.kurz}</button><button class="knopf ${UE.rueck ? "gold" : ""}" onclick="UE.rueck=true;UE.text='';zeige()">${S.kurz} → unsere Schrift</button></div>
     <div class="ue-box"><div class="ue-lab">${UE.rueck ? "Zeichen antippen" : "Dein Text (z. B. dein Name)"}</div>
       ${UE.rueck ? `<div class="${S.klasse} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur()}` : `<textarea id="ue-ein" rows="4" placeholder="Wort, Name oder ganzer Satz" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
     <div class="ue-box"><div class="ue-lab">${UE.rueck ? "In unserer Schrift" : "In " + S.kurz}</div><div id="ue-aus" class="${UE.rueck ? "" : S.klasse} ue-gross">${esc(fertig)}</div></div>
-    <p class="hinweis">${istT ? (UE.sMod === "s" ? "Sindarin-Art: Der Vokal steht über dem Zeichen danach (wie am Tor von Moria). " : "Quenya-Art: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring). ") : ""}${S.hinweis}</p>
+    <p class="hinweis">${istT ? T_HINWEIS[UE.sMod] || "" : ""}${S.hinweis}</p>
+    ${istT ? tRegeln() : ""}
     <div class="box"><h2>Weitere Schriften aus Tolkiens Welt</h2>${WEITERE_SCHRIFTEN.map(([n, t]) => `<div class="ue-regel"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`;
   } else if (UE.tab === "laut") {
     const ein = UE.text || "Elen síla lúmenn' omentielvo";
@@ -794,7 +911,7 @@ function ueSatz(i) { const x = SAETZE[i]; UE.von = x.s; UE.nach = "de"; UE.text 
 const SCHRIFTEN = {
   tengwar: { name: "Tengwar (Elbenschrift – Elben, Dúnedain)", kurz: "Tengwar", klasse: "teng", hin: (t) => tengwar(t, UE.sMod), rueck: (t) => tengwarLesen(t, UE.sMod),
     hinweis: "Schrift: Alcarin Tengwar von Toshi Omagari (freie Lizenz OFL).",
-    tasten: () => [...Object.entries(TW).filter(([k]) => !["rv", "sn"].includes(k)).map(([k, v]) => [chr(v), k === "rk" ? "r" : k === "kurz" ? "Träger" : k === "lang" ? "lang" : k === "z" ? "ss" : k]), ...Object.entries(TEHTA).map(([k, v]) => [chr(TW.kurz) + chr(v), k, chr(v)]), [chr(TW.kurz) + chr(DOPPEL), "doppelt", chr(DOPPEL)], [chr(TW.kurz) + chr(NASAL), "n davor", chr(NASAL)]] },
+    tasten: () => tengwarTasten(UE.sMod) },
   cirth: { name: "Cirth (Zwergenrunen – Angerthas Moria)", kurz: "Cirth", klasse: "cirth", hin: cirth, rueck: cirthLesen,
     hinweis: "Die Cirth erfand der Elb Daeron. Die Zwerge übernahmen sie als Angerthas Moria – so steht es im Buch von Mazarbul und auf Balins Grab. Schrift: Constructium von Kreative Software (freie Lizenz OFL).",
     tasten: () => Object.entries(CIRTH_RUECK).map(([c, l]) => [chr(+c), l]) },
