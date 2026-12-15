@@ -73,6 +73,9 @@ const FAM = {
   "dunkler-zauberer": { h: "nicht bekannt (Figur aus der Serie)" }
 };
 
+// Figuren aus Film und Serie (data-film.js) dazumischen
+if (typeof FAM_FILM !== "undefined") Object.assign(FAM, FAM_FILM);
+
 // Hilfen: id oder Name → Link-Text in Wiki-Schreibweise
 const famLink = (x) => (typeof NACH_ID !== "undefined" ? NACH_ID : Object.fromEntries(SEITEN.map(s => [s.id, s])))[x] ? `[[${x}]]` : x;
 const famKinder = (id) => Object.entries(FAM).filter(([, f]) => f.e && f.e.includes(id)).map(([k]) => k);
