@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Suchmaschinen aussperren: Das Wiki ist nur für den Eigengebrauch -->
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="referrer" content="no-referrer">
+<title>Mein Mittelerde-Wiki</title>
+<meta name="theme-color" content="#1a160f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arda-Wiki">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* ===== Farben der drei Stile (A = Standard) ===== */
+:root, [data-stil="A"] {
+  --bg: #1a160f; --bg2: #231e15; --kachel1: #3a3021; --kachel2: #221d14; --rand: #4d4231;
+  --text: #efe6cf; --text2: #a99c7c; --akzent: #e3bd5c; --akzent2: #f0d68e;
+  --seite: #f2e8d0; --seite-text: #2c2417; --seite-text2: #7a6a48; --seite-box: #e9dcbc; --seite-rand: #cdbb91;
+  --link: #8a3b1c; --nav: #120f0a; --stern: none;
+}
+[data-stil="B"] {
+  --bg: #0c1024; --bg2: #141b3a; --kachel1: #1c2550; --kachel2: #121835; --rand: #2f3a6b;
+  --text: #e6ebff; --text2: #8d97c4; --akzent: #c9d6ff; --akzent2: #e6ebff;
+  --seite: #141b3a; --seite-text: #dfe5fb; --seite-text2: #9aa4d0; --seite-box: #1b2449; --seite-rand: #2f3a6b;
+  --link: #9fc0ff; --nav: #0a0d1d;
+  --stern: radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 140px 90px,#fff,transparent),radial-gradient(1.5px 1.5px at 260px 40px,#cfd8ff,transparent),radial-gradient(1px 1px at 330px 160px,#fff,transparent),radial-gradient(1px 1px at 80px 200px,#dfe6ff,transparent),radial-gradient(1px 1px at 200px 260px,#fff,transparent);
+}
+[data-stil="C"] {
+  --bg: #f6f5ef; --bg2: #ecede5; --kachel1: #ffffff; --kachel2: #ffffff; --rand: #dfe3d6;
+  --text: #24352b; --text2: #6e7a6f; --akzent: #2f6b4c; --akzent2: #2f4a3a;
+  --seite: #ffffff; --seite-text: #2b2f2c; --seite-text2: #6e7a6f; --seite-box: #f1f3ec; --seite-rand: #dfe3d6;
+  --link: #2f7a55; --nav: #ffffff; --stern: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); background-image: var(--stern); background-size: 380px 300px;
+  color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%; min-height: 100vh;
+}
+.serif { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+/* ===== Grundaufbau ===== */
+.kopf { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--rand); }
+@media (max-width: 599px) { .logo .lang { display: none; } }
+.logo { font-size: 21px; color: var(--akzent); white-space: nowrap; }
+.suche { flex: 1; position: relative; }
+.suche input { width: 100%; border: 1px solid var(--rand); background: var(--bg2); color: var(--text);
+  border-radius: 24px; padding: 11px 16px 11px 40px; font-size: 16px; outline: none; }
+.suche input:focus { border-color: var(--akzent); }
+.suche::before { content: "🔎"; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; opacity: .7; }
+.treffer { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--bg2); border: 1px solid var(--rand);
+  border-radius: 14px; max-height: 60vh; overflow: auto; box-shadow: 0 10px 30px #0006; display: none; }
+.treffer a { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--rand); }
+.treffer a:last-child { border: 0; }
+.treffer small { color: var(--text2); display: block; font-size: 13px; }
+
+.rahmen { display: flex; }
+.seitenmenue { display: none; }
+main { flex: 1; min-width: 0; padding: 14px 14px calc(96px + env(safe-area-inset-bottom)); max-width: 1100px; }
+
+.unten { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; display: flex; justify-content: space-around;
+  background: var(--nav); border-top: 1px solid var(--rand); padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
+.unten a { flex: 1; text-align: center; font-size: 11.5px; color: var(--text2); padding: 4px 0; }
+.unten a span { display: block; font-size: 22px; line-height: 1.3; }
+.unten a.an { color: var(--akzent); }
+
+/* PC: Menü links, keine untere Leiste */
+@media (min-width: 900px) {
+  .unten { display: none; }
+  .seitenmenue { display: block; width: 230px; flex-shrink: 0; padding: 14px 10px; border-right: 1px solid var(--rand);
+    position: sticky; top: 63px; height: calc(100vh - 63px); overflow: auto; }
+  .seitenmenue a { display: block; padding: 8px 12px; border-radius: 10px; font-size: 15px; }
+  .seitenmenue a:hover { background: var(--bg2); }
+  .seitenmenue a.an { background: var(--bg2); color: var(--akzent); }
+  .seitenmenue hr { border: 0; border-top: 1px solid var(--rand); margin: 10px 6px; }
+  main { padding: 22px 28px 40px; }
+}
+
+/* ===== Start ===== */
+.titelzeile { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text2); margin: 20px 2px 8px; }
+.raster { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (min-width: 700px) { .raster { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .raster.za { grid-template-columns: repeat(5, 1fr); } }
+.kachel { display: block; background: linear-gradient(135deg, var(--kachel1), var(--kachel2)); border: 1px solid var(--rand);
+  border-radius: 14px; padding: 14px 12px; min-height: 72px; }
+[data-stil="C"] .kachel { box-shadow: 0 2px 8px #0000000d; }
+.kachel b { display: block; font-family: "Palatino Linotype", Palatino, Georgia, serif; font-weight: normal; font-size: 17px; color: var(--akzent2); }
+.kachel small { color: var(--text2); font-size: 12.5px; }
+.kachel .sym { font-size: 22px; display: block; margin-bottom: 4px; }
+.willkommen { background: linear-gradient(135deg, var(--kachel1), var(--kachel2)); border: 1px solid var(--rand); border-radius: 16px; padding: 18px; }
+.willkommen h1 { margin: 0 0 4px; font-size: 26px; color: var(--akzent); font-weight: normal; }
+.willkommen p { margin: 0; color: var(--text2); font-size: 15px; }
+.liste a { display: flex; justify-content: space-between; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--rand); }
+.liste a small { color: var(--text2); }
+.leer { color: var(--text2); font-size: 14px; padding: 8px 4px; }
+
+/* ===== Wiki-Seite ===== */
+.brot { font-size: 14px; color: var(--text2); margin: 2px 2px 10px; }
+.brot a { color: var(--text2); text-decoration: underline; }
+.blatt { background: var(--seite); color: var(--seite-text); border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px #0004; }
+[data-stil="B"] .blatt { border: 1px solid var(--rand); }
+[data-stil="C"] .blatt { border: 1px solid var(--rand); box-shadow: 0 4px 16px #0000000f; }
+a.l { color: var(--link); font-weight: 600; border-bottom: 1px solid transparent; }
+a.l:hover { border-bottom-color: var(--link); }
+.blatt h1 { margin: 6px 0 2px; font-size: 30px; line-height: 1.15; font-weight: normal; }
+.unterzeile { color: var(--seite-text2); font-size: 14px; margin-bottom: 12px; }
+.kurz { font-size: 17px; font-style: italic; color: var(--seite-text2); margin: 0 0 12px; }
+.text p { margin: 0 0 12px; }
+.bild { position: relative; border-radius: 12px; overflow: hidden; background: var(--seite-box); margin-bottom: 6px; }
+.bild img { display: block; width: 100%; max-height: 380px; object-fit: cover; }
+.quelle { font-size: 12px; color: var(--seite-text2); margin: 0 0 12px; word-break: break-all; }
+.knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+.knopf { border: 1px solid var(--seite-rand); background: var(--seite-box); color: var(--seite-text); border-radius: 22px;
+  padding: 9px 14px; font-size: 14px; min-height: 42px; }
+.knopf.gold { background: var(--akzent); color: #2a2110; border-color: var(--akzent); }
+[data-stil="B"] .knopf.gold { color: #0c1024; }
+[data-stil="C"] .knopf.gold { color: #fff; }
+.steckbrief { color: var(--seite-text); border: 1px solid var(--seite-rand); border-radius: 12px; overflow: hidden; font-size: 14.5px; margin: 4px 0 16px; }
+.steckbrief .kopfzeile { background: var(--seite-text); color: var(--seite); padding: 8px 12px; font-size: 16px; }
+[data-stil="B"] .steckbrief .kopfzeile { background: #24305a; color: #fff; }
+[data-stil="C"] .steckbrief .kopfzeile { background: var(--akzent2); color: #fff; }
+.steckbrief div.z { display: flex; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--seite-rand); background: var(--seite-box); }
+.steckbrief div.z span:first-child { color: var(--seite-text2); min-width: 110px; }
+.abschnitt { border-left: 4px solid var(--akzent); background: var(--seite-box); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 15px; }
+.abschnitt b { display: block; margin-bottom: 4px; }
+.abschnitt a { display: block; padding: 3px 0; }
+@media (min-width: 900px) {
+  .blatt { padding: 28px 32px; }
+  .seitenlayout { display: grid; grid-template-columns: 1fr 280px; gap: 26px; align-items: start; }
+  .blatt h1 { font-size: 38px; }
+}
+
+/* ===== Listen, Zeitleiste, Stammbaum ===== */
+.kopfz { font-size: 26px; color: var(--akzent); margin: 6px 2px 4px; font-weight: normal; }
+.hinweis { color: var(--text2); font-size: 14.5px; margin: 0 2px 14px; }
+.reiter { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+.reiter button { border: 1px solid var(--rand); background: var(--bg2); border-radius: 22px; padding: 9px 16px; min-height: 42px; }
+.reiter button.an { background: var(--akzent); color: var(--bg); border-color: var(--akzent); }
+[data-stil="C"] .reiter button.an { color: #fff; }
+.zl { position: relative; margin-left: 10px; padding-left: 22px; border-left: 2px solid var(--rand); }
+.zl h3 { margin: 22px 0 8px -33px; font-weight: normal; font-size: 20px; color: var(--akzent); display: flex; align-items: center; gap: 10px; }
+.zl h3::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--akzent); border: 4px solid var(--bg); flex-shrink: 0; }
+.zl a.ev { display: block; position: relative; background: var(--bg2); border: 1px solid var(--rand); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.zl a.ev::before { content: ""; position: absolute; left: -28px; top: 17px; width: 10px; height: 10px; border-radius: 50%; background: var(--text2); }
+.zl .jahr { font-size: 13px; color: var(--akzent); font-weight: 600; }
+.baum { overflow-x: auto; padding-bottom: 10px; }
+.baum ul { list-style: none; margin: 0; padding-left: 22px; border-left: 2px solid var(--rand); }
+.baum > ul { border: 0; padding-left: 0; }
+.baum li { margin: 8px 0; position: relative; }
+.baum ul ul > li::before { content: ""; position: absolute; left: -22px; top: 22px; width: 18px; border-top: 2px solid var(--rand); }
+.person { display: inline-block; background: var(--bg2); border: 1px solid var(--rand); border-radius: 12px; padding: 8px 12px; }
+.person.mit { border-color: var(--akzent); }
+.person b { font-weight: normal; font-family: "Palatino Linotype", Palatino, Georgia, serif; font-size: 17px; color: var(--akzent2); }
+.person small { display: block; color: var(--text2); font-size: 12.5px; }
+.luecke { color: var(--text2); font-style: italic; font-size: 14px; padding: 4px 0; }
+
+/* ===== Einstellungen, Dialog ===== */
+.box { background: var(--bg2); border: 1px solid var(--rand); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+.box h2 { margin: 0 0 10px; font-size: 19px; font-weight: normal; color: var(--akzent); }
+.stile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stilwahl { border: 2px solid var(--rand); border-radius: 14px; padding: 10px; text-align: left; background: none; }
+.stilwahl.an { border-color: var(--akzent); }
+.stilwahl .farben { display: flex; gap: 4px; margin-top: 8px; }
+.stilwahl .farben i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #0003; }
+.dialog-hg { position: fixed; inset: 0; background: #000a; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.dialog { background: var(--bg2); color: var(--text); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); border: 1px solid var(--rand); }
+@media (min-width: 600px) { .dialog-hg { align-items: center; } .dialog { border-radius: 20px; } }
+.dialog h2 { margin: 0 0 6px; font-weight: normal; color: var(--akzent); }
+.dialog label { display: block; font-size: 14px; color: var(--text2); margin: 12px 0 4px; }
+.dialog input[type=text], .dialog input[type=url] { width: 100%; border: 1px solid var(--rand); background: var(--bg); color: var(--text); border-radius: 12px; padding: 11px 12px; font-size: 16px; }
+.gross { display: block; width: 100%; border: 1px solid var(--rand); background: var(--bg); border-radius: 14px; padding: 14px; margin: 8px 0; text-align: left; font-size: 16px; }
+.gross small { display: block; color: var(--text2); font-size: 13px; }
+.zeile-knoepfe { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.zeile-knoepfe button { border: 1px solid var(--rand); background: var(--bg); border-radius: 22px; padding: 10px 18px; min-height: 44px; }
+.zeile-knoepfe button.ja { background: var(--akzent); color: var(--bg); border-color: var(--akzent); }
+[data-stil="C"] .zeile-knoepfe button.ja { color: #fff; }
+.fuss { color: var(--text2); font-size: 12.5px; text-align: center; margin: 30px 0 0; }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <a href="#/" class="logo serif">✦ <span class="lang">Mein Mittelerde-Wiki</span></a>
+  <div class="suche">
+    <input id="suchfeld" type="search" placeholder="Suchen: Person, Ort, Ereignis …" autocomplete="off" aria-label="Suchen">
+    <div class="treffer" id="treffer"></div>
+  </div>
+</header>
+<div class="rahmen">
+  <nav class="seitenmenue" id="seitenmenue"></nav>
+  <main id="inhalt"></main>
+</div>
+<nav class="unten" id="unten">
+  <a href="#/" data-r=""><span>🏠</span>Start</a>
+  <a href="#/zeit" data-r="zeit"><span>⏳</span>Zeitleiste</a>
+  <a href="#/baum" data-r="baum"><span>🌳</span>Stammbaum</a>
+  <a href="#/karte" data-r="karte"><span>🗺️</span>Karte</a>
+  <a href="#/merk" data-r="merk"><span>⭐</span>Merkliste</a>
+</nav>
+
+<script src="data.js"></script>
+<script>
+// ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
+const VERSION = "0.1";
+
+// ===== Hilfsfunktionen =====
+const $ = (s) => document.querySelector(s);
+const NACH_ID = Object.fromEntries(SEITEN.map(s => [s.id, s]));
+const ZA_NAME = Object.fromEntries(ZEITALTER.map(z => [z.id, z.name]));
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Text ohne Akzente, für die Suche (Manwë -> manwe)
+const flach = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+// Wiki-Links [[id|Text]] in echte Links umwandeln, **fett** erlauben
+function verlinke(t) {
+  return esc(t)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, id, txt) => {
+      const s = NACH_ID[id];
+      const label = txt || (s ? s.titel : id);
+      return s ? `<a class="l" href="#/s/${id}">${label}</a>` : label;
+    });
+}
+const absaetze = (t) => t.split(/\n\n/).map(p => `<p>${verlinke(p).replace(/\n/g, "<br>")}</p>`).join("");
+
+// ===== Gespeicherte Daten (nur auf diesem Gerät) =====
+const lade = (k, d) => { try { return JSON.parse(localStorage.getItem("arda:" + k)) ?? d; } catch { return d; } };
+const speichere = (k, v) => localStorage.setItem("arda:" + k, JSON.stringify(v));
+
+// Bilder vom Gerät liegen in der Browser-Datenbank (IndexedDB), nie auf GitHub
+const BildDB = {
+  db: null,
+  async oeffne() {
+    if (this.db) return this.db;
+    this.db = await new Promise((ok, fehler) => {
+      const r = indexedDB.open("arda-bilder", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("bilder");
+      r.onsuccess = () => ok(r.result); r.onerror = () => fehler(r.error);
+    });
+    return this.db;
+  },
+  async hole(id) {
+    const db = await this.oeffne();
+    return new Promise(ok => { const r = db.transaction("bilder").objectStore("bilder").get(id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  },
+  async setze(id, wert) {
+    const db = await this.oeffne();
+    return new Promise(ok => { const t = db.transaction("bilder", "readwrite"); wert ? t.objectStore("bilder").put(wert, id) : t.objectStore("bilder").delete(id); t.oncomplete = ok; });
+  },
+  async leeren() {
+    const db = await this.oeffne();
+    return new Promise(ok => { const t = db.transaction("bilder", "readwrite"); t.objectStore("bilder").clear(); t.oncomplete = ok; });
+  }
+};
+
+// ===== Stil (A Pergament & Gold = Standard) =====
+const STILE = {
+  A: { name: "Pergament & Gold", farben: ["#1a160f", "#3a3021", "#e3bd5c", "#f2e8d0"] },
+  B: { name: "Nacht & Sterne",   farben: ["#0c1024", "#24305a", "#9fc0ff", "#e6ebff"] },
+  C: { name: "Elbisch hell",     farben: ["#f6f5ef", "#ffffff", "#2f6b4c", "#2f4a3a"] }
+};
+function setzeStil(s) {
+  document.documentElement.dataset.stil = s;
+  document.querySelector('meta[name="theme-color"]').content = { A: "#1a160f", B: "#0c1024", C: "#f6f5ef" }[s];
+  speichere("stil", s);
+}
+setzeStil(lade("stil", "A"));
+
+// ===== Menü links (PC) =====
+function baueMenue(route) {
+  const eintr = [["", "🏠 Start"]];
+  Object.entries(ARTEN).forEach(([k, a]) => eintr.push(["art/" + k, a.sym + " " + a.name]));
+  eintr.push(["-"], ["zeit", "⏳ Zeitleiste"], ["baum", "🌳 Stammbäume"], ["karte", "🗺️ Karte"], ["merk", "⭐ Merkliste"], ["-"], ["einst", "⚙️ Einstellungen"]);
+  $("#seitenmenue").innerHTML = eintr.map(([r, t]) => r === "-" ? "<hr>" : `<a href="#/${r}" class="${route === r ? "an" : ""}">${t}</a>`).join("");
+  document.querySelectorAll("#unten a").forEach(a => a.classList.toggle("an", a.dataset.r === route.split("/")[0]));
+}
+
+// ===== Seiten (Router über die Adresse #/...) =====
+function zeige() {
+  const pfad = location.hash.replace(/^#\/?/, "");
+  const [teil, wert] = pfad.split("/");
+  const inhalt = $("#inhalt");
+  let route = teil || "";
+  if (teil === "s" && NACH_ID[wert]) inhalt.innerHTML = seite(NACH_ID[wert]);
+  else if (teil === "art" && ARTEN[wert]) inhalt.innerHTML = artListe(wert);
+  else if (teil === "za") inhalt.innerHTML = zaListe(wert);
+  else if (teil === "zeit") inhalt.innerHTML = zeitleiste(wert || "arda");
+  else if (teil === "baum") inhalt.innerHTML = stammbaum(wert || STAMMBAEUME[0].id);
+  else if (teil === "karte") inhalt.innerHTML = karte();
+  else if (teil === "merk") inhalt.innerHTML = merkliste();
+  else if (teil === "einst") inhalt.innerHTML = einstellungen();
+  else { inhalt.innerHTML = start(); route = ""; }
+  if (teil === "s") route = "art/" + (NACH_ID[wert]?.art || "");
+  baueMenue(route);
+  window.scrollTo(0, 0);
+  if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); }
+}
+
+function start() {
+  const zuletzt = lade("zuletzt", []).map(id => NACH_ID[id]).filter(Boolean).slice(0, 5);
+  return `
+  <div class="willkommen"><h1 class="serif">Willkommen in Arda</h1>
+    <p>${SEITEN.length} Seiten über die Valar, die Zeitalter, Tolkien und die Verfilmungen. Tippe auf einen Bereich oder suche oben.</p></div>
+  <div class="titelzeile">Zeitalter</div>
+  <div class="raster za">${ZEITALTER.map(z => `<a class="kachel" href="#/s/${z.id}"><b>${z.name}</b><small>${z.unter}</small></a>`).join("")}</div>
+  <div class="titelzeile">Entdecken</div>
+  <div class="raster">${Object.entries(ARTEN).filter(([k]) => k !== "zeitalter").map(([k, a]) =>
+    `<a class="kachel" href="#/art/${k}"><span class="sym">${a.sym}</span><b>${a.name}</b><small>${SEITEN.filter(s => s.art === k).length} Seiten</small></a>`).join("")}</div>
+  <div class="titelzeile">Zuletzt gelesen</div>
+  <div class="liste">${zuletzt.length ? zuletzt.map(s => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym} ${s.titel}</span><small>${ARTEN[s.art].name}</small></a>`).join("") : '<div class="leer">Noch nichts gelesen. Viel Spass beim Stöbern!</div>'}</div>
+  <p class="fuss">Version ${VERSION} · Privates Wiki für den Eigengebrauch</p>`;
+}
+
+function artListe(art) {
+  const a = ARTEN[art];
+  // Sortiert nach Zeitalter, dann alphabetisch
+  const ordnung = (s) => ZEITALTER.findIndex(z => z.id === s.za);
+  const liste = SEITEN.filter(s => s.art === art).sort((x, y) => ordnung(x) - ordnung(y) || x.titel.localeCompare(y.titel, "de"));
+  return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten</p>
+  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
+}
+
+function zaListe(za) { return seite(NACH_ID[za] || NACH_ID["vor-der-zeit"]); }
+
+function seite(s) {
+  const merk = lade("merk", []).includes(s.id);
+  const art = ARTEN[s.art];
+  const info = s.info ? `<div class="steckbrief"><div class="kopfzeile serif">${s.titel}</div>${Object.entries(s.info).map(([k, v]) =>
+    `<div class="z"><span>${esc(k)}</span><span>${verlinke(v)}</span></div>`).join("")}</div>` : "";
+  // Wer verlinkt auf diese Seite? («Siehe auch»)
+  const zurueck = SEITEN.filter(x => x.id !== s.id && (x.text + JSON.stringify(x.info || {})).includes("[[" + s.id)).slice(0, 12);
+  const ev = EREIGNISSE.filter(e => e.ref === s.id).concat(TOLKIEN_ZEIT.filter(e => e.ref === s.id));
+  const unterzeile = [art.name, s.za ? ZA_NAME[s.za] : ""].filter(Boolean).join(" · ");
+  return `
+  <div class="brot"><a href="#/">Start</a> › <a href="#/art/${s.art}">${art.name}</a></div>
+  <div class="seitenlayout">
+    <article class="blatt">
+      <div id="bildplatz"></div>
+      <h1 class="serif">${s.titel}</h1>
+      <div class="unterzeile">${unterzeile}</div>
+      <p class="kurz">${esc(s.kurz)}</p>
+      <div class="knoepfe">
+        <button class="knopf ${merk ? "gold" : ""}" onclick="umschaltenMerk('${s.id}')">${merk ? "★ Gemerkt" : "☆ Merken"}</button>
+        <button class="knopf" onclick="bildDialog('${s.id}')">🖼️ Bild hinzufügen</button>
+      </div>
+      <div class="nur-handy">${info}</div>
+      <div class="text">${absaetze(s.text)}</div>
+      ${ev.length ? `<div class="abschnitt"><b>⏳ In der Zeitleiste</b>${ev.map(e => `${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> · ` : ""}${esc(e.text)}<br>`).join("")}</div>` : ""}
+      ${zurueck.length ? `<div class="abschnitt"><b>🔗 Wird erwähnt in</b>${zurueck.map(x => `<a class="l" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")}</div>` : ""}
+    </article>
+    <aside class="nur-pc">${info}</aside>
+  </div>`;
+}
+
+function zeitleiste(welche) {
+  const knoepfe = `<div class="reiter"><button class="${welche === "arda" ? "an" : ""}" onclick="location.hash='#/zeit/arda'">🌍 Geschichte Ardas</button>
+    <button class="${welche === "tolkien" ? "an" : ""}" onclick="location.hash='#/zeit/tolkien'">✒️ Tolkien & Werke</button></div>`;
+  let html = "";
+  if (welche === "tolkien") {
+    html = `<div class="zl"><h3 class="serif">Echte Jahre</h3>${TOLKIEN_ZEIT.map(e => `<a class="ev" href="#/s/${e.ref}"><span class="jahr">${e.jahr}</span><br>${esc(e.text)}</a>`).join("")}</div>`;
+  } else {
+    html = `<div class="zl">${ZEITALTER.map(z => {
+      const evs = EREIGNISSE.filter(e => e.za === z.id);
+      return `<h3 class="serif"><a href="#/s/${z.id}">${z.name}</a></h3>` + evs.map(e =>
+        `<a class="ev" href="#/s/${e.ref}">${e.jahr ? `<span class="jahr">Jahr ${e.jahr} ${z.kurz}</span><br>` : ""}${esc(e.text)}</a>`).join("");
+    }).join("")}</div>`;
+  }
+  return `<h1 class="kopfz serif">⏳ Zeitleiste</h1><p class="hinweis">Tippe auf ein Ereignis, um die passende Seite zu öffnen. Abkürzungen: ZZ = Zweites, DZ = Drittes, 4Z = Viertes Zeitalter.</p>${knoepfe}${html}`;
+}
+
+function stammbaum(id) {
+  const b = STAMMBAEUME.find(x => x.id === id) || STAMMBAEUME[0];
+  // Eine Person mit Kindern als verschachtelte Liste zeichnen
+  const knoten = (p) => {
+    if (p.luecke) return `<li><div class="luecke">⋮ ${esc(p.name)} (viele Generationen)</div>${p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : ""}</li>`;
+    const name = p.ref ? `<a href="#/s/${p.ref}"><b>${esc(p.name)}</b></a>` : `<b>${esc(p.name)}</b>`;
+    const extra = [p.partner ? "♡ " + p.partner : "", p.notiz || ""].filter(Boolean).join(" · ");
+    return `<li><div class="person ${p.ref ? "mit" : ""}">${name}${extra ? `<small>${esc(extra)}</small>` : ""}</div>${p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : ""}</li>`;
+  };
+  return `<h1 class="kopfz serif">🌳 Stammbäume</h1><p class="hinweis">Personen mit goldenem Rand haben eine eigene Seite. ♡ = Partner/in.</p>
+  <div class="reiter">${STAMMBAEUME.map(x => `<button class="${x.id === b.id ? "an" : ""}" onclick="location.hash='#/baum/${x.id}'">${x.titel}</button>`).join("")}</div>
+  <div class="baum"><ul>${knoten(b.wurzel)}</ul></div>`;
+}
+
+function karte() {
+  return `<h1 class="kopfz serif">🗺️ Karte</h1>
+  <div class="box"><h2>Kommt in einer späteren Version</h2>
+  <p>Hier entsteht eine eigene, selbst gezeichnete Karte von Mittelerde und Beleriand. Orte kann man antippen und kommt direkt auf ihre Wiki-Seite.</p>
+  <p>Bis dahin findest du alle Orte hier:</p>
+  <div class="raster"><a class="kachel" href="#/art/ort"><span class="sym">🏰</span><b>Alle Orte</b><small>${SEITEN.filter(s => s.art === "ort").length} Seiten</small></a></div></div>`;
+}
+
+function merkliste() {
+  const liste = lade("merk", []).map(id => NACH_ID[id]).filter(Boolean);
+  return `<h1 class="kopfz serif">⭐ Merkliste</h1><p class="hinweis">Auf jeder Seite kannst du «☆ Merken» antippen.</p>
+  <div class="liste">${liste.length ? liste.map(s => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym} ${s.titel}</span><small>${ARTEN[s.art].name}</small></a>`).join("") : '<div class="leer">Noch keine Seiten gemerkt.</div>'}</div>`;
+}
+
+function einstellungen() {
+  const s = lade("stil", "A");
+  return `<h1 class="kopfz serif">⚙️ Einstellungen</h1>
+  <div class="box"><h2>Aussehen</h2><div class="stile">${Object.entries(STILE).map(([k, v]) =>
+    `<button class="stilwahl ${s === k ? "an" : ""}" onclick="setzeStil('${k}');zeige()"><b>${k}</b> · ${v.name}${k === "A" ? "<br><small>Standard</small>" : ""}<div class="farben">${v.farben.map(f => `<i style="background:${f}"></i>`).join("")}</div></button>`).join("")}</div></div>
+  <div class="box"><h2>Deine Daten</h2><p>Merkliste, «Zuletzt gelesen» und deine Bilder sind nur auf diesem Gerät gespeichert. Sie werden nicht ins Internet hochgeladen. Auf Handy und PC sind sie deshalb getrennt.</p>
+  <div class="zeile-knoepfe" style="justify-content:flex-start"><button onclick="allesLoeschen()">🗑️ Meine Daten auf diesem Gerät löschen</button></div></div>
+  <div class="box"><h2>Über dieses Wiki</h2><p>Privates Wiki für den Eigengebrauch. Alle Texte sind eigene Zusammenfassungen. Tolkiens Werke und die Verfilmungen sind urheberrechtlich geschützt; eigene Bilder bleiben auf deinem Gerät.</p><p>Version ${VERSION}</p></div>`;
+}
+
+// ===== Aktionen =====
+function merkeGelesen(id) {
+  const z = lade("zuletzt", []).filter(x => x !== id); z.unshift(id); speichere("zuletzt", z.slice(0, 20));
+}
+function umschaltenMerk(id) {
+  let m = lade("merk", []);
+  m = m.includes(id) ? m.filter(x => x !== id) : [...m, id];
+  speichere("merk", m); zeige();
+}
+async function allesLoeschen() {
+  if (!confirm("Merkliste, Verlauf und alle eigenen Bilder auf diesem Gerät löschen?")) return;
+  ["merk", "zuletzt"].forEach(k => localStorage.removeItem("arda:" + k));
+  await BildDB.leeren(); zeige();
+}
+
+// Bild einer Seite anzeigen (falls vorhanden)
+async function ladeBild(id) {
+  const b = await BildDB.hole(id);
+  const platz = $("#bildplatz"); if (!platz) return;
+  if (!b) { platz.innerHTML = ""; return; }
+  platz.innerHTML = `<div class="bild"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<p style=&quot;padding:14px&quot;>Bild konnte nicht geladen werden.</p>'"></div>
+    <p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
+}
+async function bildEntfernen(id) { await BildDB.setze(id, null); ladeBild(id); }
+
+// Dialog «Bild hinzufügen»: vom Gerät oder per Link
+function bildDialog(id) {
+  const hg = document.createElement("div"); hg.className = "dialog-hg";
+  hg.innerHTML = `<div class="dialog"><h2 class="serif">🖼️ Bild hinzufügen</h2>
+    <p style="margin:0;color:var(--text2);font-size:14px">Das Bild wird nur auf diesem Gerät gespeichert.</p>
+    <button class="gross" id="vomGeraet">📷 Vom Gerät wählen<small>Foto, heruntergeladenes Bild oder KI-Bild aus Firefly</small></button>
+    <input type="file" accept="image/*" id="datei" hidden>
+    <label>…oder Web-Adresse eines Bildes einfügen</label>
+    <input type="url" id="url" placeholder="https://…/bild.jpg">
+    <label>Quelle (z. B. Name der Webseite, Buchcover, KI)</label>
+    <input type="text" id="quelle" placeholder="z. B. Tolkien Gateway">
+    <div class="zeile-knoepfe"><button id="abbr">Abbrechen</button><button class="ja" id="ok">Speichern</button></div></div>`;
+  document.body.appendChild(hg);
+  const zu = () => hg.remove();
+  hg.addEventListener("click", e => { if (e.target === hg) zu(); });
+  hg.querySelector("#abbr").onclick = zu;
+  hg.querySelector("#vomGeraet").onclick = () => hg.querySelector("#datei").click();
+  hg.querySelector("#datei").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const src = await verkleinere(f);
+    await BildDB.setze(id, { src, quelle: hg.querySelector("#quelle").value.trim() || "eigenes Bild (" + f.name + ")" });
+    zu(); ladeBild(id);
+  };
+  hg.querySelector("#ok").onclick = async () => {
+    const url = hg.querySelector("#url").value.trim();
+    if (!/^https?:\/\//i.test(url)) { alert("Bitte eine Web-Adresse eingeben, die mit https:// beginnt, oder «Vom Gerät wählen» antippen."); return; }
+    let quelle = hg.querySelector("#quelle").value.trim();
+    if (!quelle) { try { quelle = new URL(url).hostname; } catch { quelle = url; } }
+    await BildDB.setze(id, { src: url, quelle });
+    zu(); ladeBild(id);
+  };
+}
+// Grosse Fotos verkleinern (max. 1400 px), damit der Speicher nicht voll wird
+function verkleinere(datei) {
+  return new Promise(ok => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 1400, f = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      ok(c.toDataURL("image/jpeg", 0.85)); URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(datei);
+  });
+}
+
+// ===== Suche =====
+const feld = $("#suchfeld"), treffer = $("#treffer");
+feld.addEventListener("input", () => {
+  const q = flach(feld.value.trim());
+  if (q.length < 2) { treffer.style.display = "none"; return; }
+  // Titel zuerst, dann Kurztext, dann ganzer Text
+  const bewerte = (s) => flach(s.titel).startsWith(q) ? 3 : flach(s.titel).includes(q) ? 2 : flach(s.kurz).includes(q) ? 1 : flach(s.text + JSON.stringify(s.info || {})).includes(q) ? 0.5 : 0;
+  const liste = SEITEN.map(s => [bewerte(s), s]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]).slice(0, 12);
+  treffer.innerHTML = liste.length ? liste.map(([, s]) => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym}</span><span>${s.titel}<small>${esc(s.kurz)}</small></span></a>`).join("")
+    : '<div class="leer" style="padding:12px">Nichts gefunden.</div>';
+  treffer.style.display = "block";
+});
+treffer.addEventListener("click", () => { treffer.style.display = "none"; feld.value = ""; feld.blur(); });
+document.addEventListener("click", e => { if (!e.target.closest(".suche")) treffer.style.display = "none"; });
+
+// Steckbrief: am PC rechts, auf dem Handy im Text
+const css = document.createElement("style");
+css.textContent = ".nur-pc{display:none}@media(min-width:900px){.nur-pc{display:block;position:sticky;top:80px}.nur-handy{display:none}}";
+document.head.appendChild(css);
+
+window.addEventListener("hashchange", zeige);
+zeige();
+
+// Offline-Betrieb (App-Symbol auf dem Handy)
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
