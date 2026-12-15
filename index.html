@@ -142,6 +142,52 @@ a.l:hover { border-bottom-color: var(--link); }
   .blatt h1 { font-size: 38px; }
 }
 
+
+/* ===== Seiten-Vorlage 1.1: Hero, Chips, Kurz-Box, «+»-Abschnitte, verwandte Seiten ===== */
+.blatt.mit-hero { padding: 0; overflow: hidden; }
+.blatt-innen { padding: 14px 18px 20px; }
+.hero { position: relative; height: 130px; background: linear-gradient(135deg, var(--kachel1), var(--nav)); overflow: hidden; transition: height .3s; }
+.hero.an { height: 270px; }
+.hero #bildplatz img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 35%, #000c); pointer-events: none; }
+.hero-sym { position: absolute; right: 14px; top: 8px; font-size: 64px; opacity: .25; }
+.hero.an .hero-sym { display: none; }
+.hero-text { position: absolute; left: 18px; right: 18px; bottom: 12px; z-index: 1; }
+.hero-art { color: #e9dcb8; font-size: 12.5px; letter-spacing: .5px; }
+.blatt .hero h1 { color: #fff3cf; margin: 2px 0 0; text-shadow: 0 2px 10px #000a; }
+#bildquelle .quelle { padding: 6px 18px 0; margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.chip { background: var(--seite-box); border: 1px solid var(--seite-rand); border-radius: 16px; padding: 4px 11px; font-size: 13.5px; }
+.chip a.l { font-weight: 600; }
+.kurzbox { background: var(--seite-box); border-left: 4px solid var(--akzent); border-radius: 8px; padding: 10px 12px; font-size: 15.5px; margin-bottom: 12px; }
+.toc { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 0 0 12px; scrollbar-width: none; }
+.toc a { flex-shrink: 0; border: 1px solid var(--seite-rand); color: var(--seite-text); border-radius: 16px; padding: 5px 12px; font-size: 13.5px; }
+.klappen { margin: 6px 0 4px; border-top: 1px solid var(--seite-rand); }
+.klapp { border-bottom: 1px solid var(--seite-rand); }
+.klapp summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 2px; cursor: pointer; font-size: 18px; min-height: 28px; }
+.klapp summary::-webkit-details-marker { display: none; }
+.plus { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: var(--akzent); position: relative; }
+.plus::before, .plus::after { content: ""; position: absolute; left: 8px; right: 8px; top: 14px; height: 2px; background: #2a2110; transition: transform .2s; }
+.plus::after { transform: rotate(90deg); }
+.klapp[open] .plus::after { transform: rotate(0); }
+.klapp-inhalt { padding: 0 2px 14px; }
+.klapp-inhalt p { margin: 0 0 10px; }
+.klapp-inhalt .steckbrief { margin: 0; }
+a.l.blk { display: block; padding: 4px 0; }
+.ev { margin: 0 0 6px; } .ev .jahr { font-weight: 700; }
+.fam { padding: 0; }
+.verwandt-titel { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--seite-text2); margin: 18px 0 8px; }
+.verwandt { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.vk { display: flex; flex-direction: column; gap: 2px; background: var(--seite-box); border: 1px solid var(--seite-rand); border-radius: 12px; padding: 8px; color: var(--seite-text); }
+.vk .mini { width: 100%; height: 76px; border-radius: 8px; font-size: 30px; margin-bottom: 4px; background: var(--seite-rand); border: 0; }
+.vk .mini img { width: 100%; height: 100%; object-fit: cover; }
+.vk b { font-size: 14px; } .vk small { color: var(--seite-text2); font-size: 12px; }
+@media (min-width: 900px) {
+  .blatt.mit-hero { padding: 0; }
+  .blatt-innen { padding: 20px 32px 28px; }
+  .hero { height: 150px; } .hero.an { height: 340px; }
+  .hero-text { left: 32px; }
+}
 /* ===== Listen, Zeitleiste, Stammbaum ===== */
 .kopfz { font-size: 26px; color: var(--akzent); margin: 6px 2px 4px; font-weight: normal; }
 .hinweis { color: var(--text2); font-size: 14.5px; margin: 0 2px 14px; }
@@ -293,12 +339,13 @@ a.l:hover { border-bottom-color: var(--link); }
 <script src="data-figuren.js"></script>
 <script src="data-welt.js"></script>
 <script src="data-orte.js"></script>
+<script src="data-ausfuehrlich.js"></script>
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script src="qrcode.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "1.0";
+const VERSION = "1.1";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -695,7 +742,7 @@ function zeige() {
   // Suchliste schliessen, wenn eine Seite geöffnet wird
   const tr = document.getElementById("treffer"); if (tr) tr.style.display = "none";
   window.scrollTo(0, 0);
-  if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); }
+  if (teil === "s" && NACH_ID[wert]) { merkeGelesen(wert); ladeBild(wert); ladeMinis(); }
   if (teil === "art") ladeMinis();
   if (teil === "baum") { const h = document.getElementById("baum-hl"); if (h) setTimeout(() => h.scrollIntoView({ block: "center", inline: "center" }), 50); BAUM_HL = ""; }
 }
@@ -732,33 +779,70 @@ async function ladeMinis() {
 
 function zaListe(za) { return seite(NACH_ID[za] || NACH_ID["vor-der-zeit"]); }
 
+// ===== Wiki-Seite (Vorlage ab 1.1) =====
+// Aufbau: Titelbild mit Name, Chips (wichtigste Fakten), «Kurz»-Box, Einleitung,
+// aufklappbare «+»-Abschnitte (s.teile = [{ t: "Titel", x: "Text" }]), verwandte Seiten.
+const KLAPP = (id, titel, inhalt, offen) => inhalt ? `<details class="klapp" id="k-${id}"${offen ? " open" : ""}>
+  <summary><span class="serif">${titel}</span><i class="plus"></i></summary><div class="klapp-inhalt">${inhalt}</div></details>` : "";
+// Chips: die wichtigsten Steckbrief-Angaben ganz oben
+function chips(s) {
+  const info = s.info || {}; const sym = { "Volk": "🧝", "Art": "✨", "Lebte": "📅", "Lebensdaten": "📅", "Lage": "📍", "Titel": "👑", "Erscheint in": "📖", "Zeit": "📅", "Herrscher": "👑", "Gemahlin": "♡", "Gemahl": "♡" };
+  const c = Object.entries(info).filter(([k]) => sym[k]).slice(0, 4)
+    .map(([k, v]) => `<span class="chip">${sym[k]} ${verlinke(String(v).split(/,| und /)[0].trim())}</span>`);
+  if (s.za && ZA_NAME[s.za]) c.push(`<span class="chip">⏳ ${ZA_NAME[s.za]}</span>`);
+  return c.length ? `<div class="chips">${c.join("")}</div>` : "";
+}
+// Verwandte Seiten: alle Links im Text als Bild-Karten (max. 8)
+function verwandte(s) {
+  const alles = (s.text || "") + (s.teile || []).map(t => t.x).join(" ") + JSON.stringify(s.info || {});
+  const ids = [...new Set([...alles.matchAll(/\[\[([^\]|]+)/g)].map(m => m[1]))].filter(i => i !== s.id && NACH_ID[i]).slice(0, 8);
+  if (!ids.length) return "";
+  return `<div class="verwandt-titel">Verwandte Seiten</div><div class="verwandt">${ids.map(i => { const x = NACH_ID[i];
+    return `<a href="#/s/${i}" class="vk"><span class="mini" data-tg="${esc(tgTitel(x))}">${ARTEN[x.art].sym}</span><b>${esc(x.titel)}</b><small>${esc(ARTEN[x.art].name)}</small></a>`; }).join("")}</div>`;
+}
+function alleKlappen(auf) { document.querySelectorAll("details.klapp").forEach(d => d.open = auf); }
+
 function seite(s) {
   const merk = lade("merk", []).includes(s.id);
   const art = ARTEN[s.art];
-  const info = s.info ? `<div class="steckbrief"><div class="kopfzeile serif">${s.titel}</div>${Object.entries(s.info).map(([k, v]) =>
+  const info = s.info && Object.keys(s.info).length ? `<div class="steckbrief"><div class="kopfzeile serif">${s.titel}</div>${Object.entries(s.info).map(([k, v]) =>
     `<div class="z"><span>${esc(k)}</span><span>${verlinke(v)}</span></div>`).join("")}</div>` : "";
-  // Wer verlinkt auf diese Seite? («Siehe auch»)
-  const zurueck = SEITEN.filter(x => x.id !== s.id && (x.text + JSON.stringify(x.info || {})).includes("[[" + s.id)).slice(0, 12);
+  // Wer verlinkt auf diese Seite?
+  const zurueck = SEITEN.filter(x => x.id !== s.id && (x.text + (x.teile || []).map(t => t.x).join(" ") + JSON.stringify(x.info || {})).includes("[[" + s.id)).slice(0, 30);
   const ev = EREIGNISSE.filter(e => e.ref === s.id).concat(TOLKIEN_ZEIT.filter(e => e.ref === s.id));
-  const unterzeile = [art.name, s.za ? ZA_NAME[s.za] : ""].filter(Boolean).join(" · ");
+  const teile = s.teile || [];
+  // Sprung-Inhalt nur, wenn es eigene Abschnitte gibt
+  const toc = teile.length ? `<div class="toc">${teile.map((t, i) => `<a href="javascript:void 0" onclick="const d=document.getElementById('k-t${i}');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})">${esc(t.t)}</a>`).join("")}</div>` : "";
+  const fam = familienBox(s).replace(/^\s*<div class="abschnitt fam"><b>👪 Familie<\/b>/, '<div class="fam">');
+  const klappen = [
+    ...teile.map((t, i) => KLAPP("t" + i, esc(t.t), absaetze(t.x))),
+    `<div class="nur-handy">${KLAPP("steck", "📋 Steckbrief", info)}</div>`,
+    KLAPP("fam", "👪 Familie", fam.trim() ? fam : ""),
+    KLAPP("zeit", "⏳ In der Zeitleiste", ev.map(e => `<p class="ev">${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> ` : ""}${esc(e.text)}</p>`).join("")),
+    KLAPP("erw", `🔗 Wird erwähnt in (${zurueck.length})`, zurueck.map(x => `<a class="l blk" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")),
+    KLAPP("mehr", "📚 Mehr lesen", mehrLesen(s).replace(/^<div class="abschnitt"><b>📚 Mehr lesen<\/b>/, "").replace(/<\/div>$/, "").replace(/class="l"/g, 'class="l blk"'))
+  ].join("");
   return `
   <div class="brot"><a href="#/">Start</a> › <a href="#/art/${s.art}">${art.name}</a></div>
   <div class="seitenlayout">
-    <article class="blatt">
-      <div id="bildplatz"></div>
-      <h1 class="serif">${s.titel}</h1>
-      <div class="unterzeile">${unterzeile}</div>
-      <p class="kurz">${esc(s.kurz)}</p>
-      <div class="knoepfe">
-        <button class="knopf ${merk ? "gold" : ""}" onclick="umschaltenMerk('${s.id}')">${merk ? "★ Gemerkt" : "☆ Merken"}</button>
-        <button class="knopf" onclick="bildDialog('${s.id}')">🖼️ Bild hinzufügen</button>
+    <article class="blatt mit-hero">
+      <header class="hero"><div id="bildplatz"></div><div class="hero-sym">${art.sym}</div>
+        <div class="hero-text"><div class="hero-art">${art.name}${s.za ? " · " + ZA_NAME[s.za] : ""}</div><h1 class="serif">${s.titel}</h1></div></header>
+      <div id="bildquelle"></div>
+      <div class="blatt-innen">
+        ${chips(s)}
+        <div class="kurzbox"><b>Kurz:</b> ${verlinke(s.kurz)}</div>
+        <div class="knoepfe">
+          <button class="knopf ${merk ? "gold" : ""}" onclick="umschaltenMerk('${s.id}')">${merk ? "★ Gemerkt" : "☆ Merken"}</button>
+          <button class="knopf" onclick="bildDialog('${s.id}')">🖼️ Bild</button>
+          <button class="knopf" onclick="alleKlappen(!document.querySelector('details.klapp:not([open])') ? false : true)">⊕ Alles aufklappen</button>
+        </div>
+        ${toc}
+        <div class="text">${absaetze(s.text)}</div>
+        <div class="klappen">${klappen}</div>
+        <div id="galerie"></div>
+        ${verwandte(s)}
       </div>
-      <div class="nur-handy">${info}</div>
-      <div class="text">${absaetze(s.text)}</div>
-      ${familienBox(s)}
-      ${ev.length ? `<div class="abschnitt"><b>⏳ In der Zeitleiste</b>${ev.map(e => `${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> · ` : ""}${esc(e.text)}<br>`).join("")}</div>` : ""}
-      ${zurueck.length ? `<div class="abschnitt"><b>🔗 Wird erwähnt in</b>${zurueck.map(x => `<a class="l" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")}</div>` : ""}
-      ${mehrLesen(s)}
     </article>
     <aside class="nur-pc">${info}</aside>
   </div>`;
@@ -882,18 +966,20 @@ async function ladeBild(id) {
   const platz = $("#bildplatz"); if (!platz) return;
   const b = await BildDB.hole(id);
   if (b) {
-    platz.innerHTML = `<div class="bild"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<p style=&quot;padding:14px&quot;>Bild konnte nicht geladen werden.</p>'"></div>
-      <p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
+    platz.innerHTML = `<img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();heroBild(false)">`; heroBild(true);
+    $("#bildquelle").innerHTML = `<p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
     return;
   }
-  platz.innerHTML = "";
+  platz.innerHTML = ""; heroBild(false); if ($("#bildquelle")) $("#bildquelle").innerHTML = "";
   const s = NACH_ID[id]; if (!s || !autoBilder()) return;
   const t = tgTitel(s); const c = await holeBilder([t]); const tg = c[t];
   if (!tg || !$("#bildplatz") || location.hash !== "#/s/" + id) return;
   const k = kuenstler(tg.datei);
-  $("#bildplatz").innerHTML = `<div class="bild"><img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('#bildplatz').innerHTML=''"></div>
-    <p class="quelle">Bild: ${k ? esc(k) + " · " : ""}<a href="https://tolkiengateway.net/wiki/${encodeURIComponent(tg.seite.replace(/ /g, "_"))}" target="_blank" rel="noreferrer" style="text-decoration:underline">Tolkien Gateway</a> · nur zur privaten Ansicht</p>`;
+  $("#bildplatz").innerHTML = `<img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();heroBild(false)">`; heroBild(true);
+  $("#bildquelle").innerHTML = `<p class="quelle">Bild: ${k ? esc(k) + " · " : ""}<a href="https://tolkiengateway.net/wiki/${encodeURIComponent(tg.seite.replace(/ /g, "_"))}" target="_blank" rel="noreferrer" style="text-decoration:underline">Tolkien Gateway</a> · nur zur privaten Ansicht</p>`;
 }
+// Hero umschalten: mit Bild (gross) oder ohne Bild (schmaler Farbbalken mit Symbol)
+function heroBild(an) { const h = document.querySelector(".hero"); if (h) h.classList.toggle("an", an); }
 async function bildEntfernen(id) { await BildDB.setze(id, null); ladeBild(id); }
 
 // Dialog «Bild hinzufügen»: vom Gerät oder per Link
