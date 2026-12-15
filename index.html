@@ -347,13 +347,14 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="data-welt.js"></script>
 <script src="data-orte.js"></script>
 <script src="data-ausfuehrlich.js"></script>
+<script src="data-ausfuehrlich-2.js"></script>
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script src="qrcode.js"></script>
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "1.2";
+const VERSION = "1.3";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -795,8 +796,11 @@ const KLAPP = (id, titel, inhalt, offen) => inhalt ? `<details class="klapp" id=
 // Chips: die wichtigsten Steckbrief-Angaben ganz oben
 function chips(s) {
   const info = s.info || {}; const sym = { "Volk": "🧝", "Art": "✨", "Lebte": "📅", "Lebensdaten": "📅", "Lage": "📍", "Titel": "👑", "Erscheint in": "📖", "Zeit": "📅", "Herrscher": "👑", "Gemahlin": "♡", "Gemahl": "♡" };
-  const c = Object.entries(info).filter(([k]) => sym[k]).slice(0, 4)
-    .map(([k, v]) => `<span class="chip">${sym[k]} ${verlinke(String(v).split(/,| und /)[0].trim())}</span>`);
+  // doppelte Angaben (z. B. Volk und Art «Maia») nur einmal zeigen
+  const schon = new Set();
+  const c = Object.entries(info).filter(([k]) => sym[k]).map(([k, v]) => [k, String(v).split(/,| und /)[0].trim()])
+    .filter(([k, v]) => { const n = v.replace(/\[\[[^|\]]*\|?|\]\]|\(.*?\)/g, "").trim().toLowerCase(); if (schon.has(n)) return false; schon.add(n); return true; })
+    .slice(0, 4).map(([k, v]) => `<span class="chip">${sym[k]} ${verlinke(v)}</span>`);
   if (s.za && ZA_NAME[s.za]) c.push(`<span class="chip">⏳ ${ZA_NAME[s.za]}</span>`);
   return c.length ? `<div class="chips">${c.join("")}</div>` : "";
 }
