@@ -735,7 +735,29 @@ function ueAusgabe(r, fehlen) {
   ${r.satz ? `<div class="ue-wort">✓ Bekannter Satz von Tolkien${r.satz.s !== UE.nach && TOLKIEN_SPR.includes(UE.von) ? "" : ""}</div>` :
     `<div class="ue-wort">${r.teile.filter(t => t.w).map(t => t.treffer ? `<span><b>${esc(t.treffer.aus.w)}</b> = ${esc(t.treffer.aus.de.join(", "))} ${t.treffer.aus.ok ? "✓" : "~"}</span>` : `<span class="fehlt">«${esc(t.w)}» unbekannt</span>`).join(" · ")}</div>
     ${fehlen ? `<div class="ue-wort">‹…› = kein Wort bekannt. Tolkien hat nicht für alles ein Wort erfunden.</div>` : ""}`}
-  ${tw ? `<div class="ue-wort"><div class="teng" style="font-size:28px;margin-top:6px">${esc(tengwar(tw, UE.nach === "q" ? "q" : "s"))}</div>Aussprache: <b>${esc(aussprache(tw, UE.nach))}</b></div>` : ""}`;
+  ${tw ? `<div class="ue-wort"><div class="teng" style="font-size:28px;margin-top:6px">${esc(tengwar(tw, UE.nach === "q" ? "q" : "s"))}</div>Aussprache: <b>${esc(aussprache(tw, UE.nach))}</b></div>` : ""}
+  ${zweiteElbensprache()}
+  ${kiVergleich()}`;
+}
+// Idee von learningelvish: Quenya und Sindarin nebeneinander zeigen
+function zweiteElbensprache() {
+  if (TOLKIEN_SPR.includes(UE.von) || !["q", "s"].includes(UE.nach)) return "";
+  const andere = UE.nach === "q" ? "s" : "q";
+  const r2 = uebersetze(UE.text, UE.von, andere);
+  return `<div class="ue-wort"><span class="ue-lab">Zum Vergleich auf ${SPRACHEN[andere].name} (${SPRACHEN[andere].wer})</span><br><b>${esc(r2.ergebnis)}</b>
+    <span class="teng" style="font-size:22px;margin-left:8px">${esc(tengwar(r2.ergebnis.replace(/[‹›]/g, ""), andere))}</span></div>`;
+}
+// Knöpfe zu KI-Übersetzern (Text wird bei Polytranslator direkt mitgegeben)
+function kiVergleich() {
+  const quelle = { de: "deu_Latn", en: "eng_Latn" }[UE.von];
+  const ziel = { q: "qya_Latn", s: "sjn_Latn" }[UE.nach];
+  const links = [];
+  if (quelle && ziel) links.push(["Polytranslator (KI, gratis)", `https://www.polytranslator.com/de/elvish/#src=${quelle}&tgt=${ziel}&q=${encodeURIComponent(UE.text)}`]);
+  else links.push(["Polytranslator (KI, gratis)", "https://www.polytranslator.com/de/elvish/"]);
+  links.push(["Mr. Dialect " + (UE.nach === "s" ? "Sindarin" : "Quenya") + " (KI, gratis)", UE.nach === "s" ? "https://mr-dialect.com/deutsch-sindarin-uebersetzer/" : "https://mr-dialect.com/deutsch-quenya-uebersetzer/"]);
+  links.push(["Learningelvish (KI, nur Premium)", "https://learningelvish.com/de/translate"]);
+  return `<div class="ue-wort"><span class="ue-lab">Mit KI-Übersetzern vergleichen</span><br>${links.map(([n, u]) => `<a class="l" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("<br>")}
+  <br><small>KI bildet fehlende Wörter nach Tolkiens Grammatik neu. Das ist eine Rekonstruktion, kein echtes Tolkien-Elbisch. Für ein Tattoo oder eine Gravur lieber von Fachleuten prüfen lassen.</small></div>`;
 }
 // Nur das Ergebnis neu zeichnen, damit das Eingabefeld den Fokus behält
 function ueAktualisiere() {
