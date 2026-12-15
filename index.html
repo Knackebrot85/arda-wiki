@@ -300,6 +300,8 @@ a.l.blk { display: block; padding: 4px 0; }
 .ue-wort { font-size: 14px; color: var(--seite-text2); border-top: 1px dashed var(--seite-rand); margin-top: 8px; padding-top: 8px; line-height: 1.6; }
 .ue-wort b { color: var(--seite-text); }
 .ue-wort .fehlt { color: #a3402c; }
+.ue-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ue-chips button { padding: 6px 10px; border-radius: 14px; border: 1px solid var(--seite-rand); background: var(--seite-box); color: var(--seite-text); font-size: 13px; cursor: pointer; }
 .ue-regel { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--rand); font-size: 15px; }
 .ue-regel b { min-width: 90px; color: var(--akzent); }
 .ue-woerter { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; margin-bottom: 14px; font-size: 15px; }
@@ -357,7 +359,7 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "1.6";
+const VERSION = "1.7";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);

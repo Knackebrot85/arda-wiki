@@ -677,7 +677,22 @@ const LAUTHINWEISE = [
 ];
 
 // ---------- Ansicht ----------
-let UE = { tab: "woerter", von: "de", nach: "s", text: "", schrift: "tengwar", sMod: "s", rueck: false, aSpr: "q" };
+let UE = { tab: "woerter", von: "de", nach: "s", text: "", schrift: "tengwar", sMod: "s", rueck: false, aSpr: "q", texte: {} };
+// Reiter wechseln: jeder Reiter behält seinen Text. Aus «Wörter» wird der Satz in Tolkiens Sprache mitgenommen.
+function ueTab(neu) {
+  UE.texte[UE.tab] = UE.text;
+  let tolkien = "", spr = "";
+  if (UE.tab === "woerter" && UE.text.trim()) {
+    if (TOLKIEN_SPR.includes(UE.von)) { tolkien = UE.text; spr = UE.von; }
+    else { tolkien = uebersetze(UE.text, UE.von, UE.nach).ergebnis.replace(/[‹›]/g, ""); spr = UE.nach; }
+  } else if (UE.tab === "laut" && UE.text.trim()) { tolkien = UE.text; spr = UE.aSpr; }
+  else if (UE.tab === "schrift" && !UE.rueck && UE.text.trim()) { tolkien = UE.text; spr = ""; }
+  UE.tab = neu;
+  if (tolkien && neu === "laut") { UE.text = tolkien; if (spr) UE.aSpr = spr; }
+  else if (tolkien && neu === "schrift") { UE.text = tolkien; UE.rueck = false; if (spr === "q") UE.sMod = "q"; else if (spr === "s") UE.sMod = "s"; }
+  else UE.text = UE.texte[neu] || "";
+  zeige();
+}
 function uebersetzer() {
   // Bei jeder Tolkien-Sprache steht in Klammern, wer sie spricht
   const opt = (sel, nur) => Object.entries(SPRACHEN).filter(([k]) => !nur || nur.includes(k)).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v.name}${v.wer ? " (" + v.wer + ")" : ""}</option>`).join("");
@@ -692,7 +707,7 @@ function uebersetzer() {
       <button class="ue-tausch" onclick="[UE.von,UE.nach]=[UE.nach,UE.von];UE.text=uebersetze(UE.text,UE.nach,UE.von).ergebnis.replace(/[‹›]/g,'');zeige()" title="Richtung tauschen">⇄</button>
       <select onchange="UE.nach=this.value;ueRichtung();zeige()">${opt(UE.nach)}</select></div>
     ${SPRACHEN[ziel].info ? `<p class="hinweis"><b>${SPRACHEN[ziel].name}</b> (gesprochen von: ${SPRACHEN[ziel].wer}): ${SPRACHEN[ziel].info}</p>` : ""}
-    <div class="ue-box"><div class="ue-lab">Dein Text</div><textarea id="ue-ein" rows="2" placeholder="z. B. Freund, Stern, Licht …" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea></div>
+    <div class="ue-box"><div class="ue-lab">Dein Text</div><textarea id="ue-ein" rows="4" placeholder="Wort oder ganzer Satz, z. B. Freund, tritt ein" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea></div>
     <div class="ue-box" id="ue-aus">${ueAusgabe(r, fehlen)}</div>
     <div class="titelzeile">Berühmte Sätze</div>
     <div class="liste">${SAETZE.map((x, i) => `<a href="javascript:void 0" onclick="ueSatz(${i})"><span style="flex:1"><b>${esc(x.t)}</b><br><small>${esc(x.de)}</small></span><small>${SPRACHEN[x.s].name}<br>(${SPRACHEN[x.s].wer})</small></a>`).join("")}</div>`;
@@ -705,7 +720,7 @@ function uebersetzer() {
     ${istT ? `<select onchange="UE.sMod=this.value;zeige()"><option value="s" ${UE.sMod === "s" ? "selected" : ""}>Sindarin-Art</option><option value="q" ${UE.sMod === "q" ? "selected" : ""}>Quenya-Art (auch für Deutsch)</option></select>` : ""}</div>
     <div class="ue-zeile"><button class="knopf ${!UE.rueck ? "gold" : ""}" onclick="UE.rueck=false;UE.text='';zeige()">Unsere Schrift → ${S.kurz}</button><button class="knopf ${UE.rueck ? "gold" : ""}" onclick="UE.rueck=true;UE.text='';zeige()">${S.kurz} → unsere Schrift</button></div>
     <div class="ue-box"><div class="ue-lab">${UE.rueck ? "Zeichen antippen" : "Dein Text (z. B. dein Name)"}</div>
-      ${UE.rueck ? `<div class="${S.klasse} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur()}` : `<textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
+      ${UE.rueck ? `<div class="${S.klasse} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur()}` : `<textarea id="ue-ein" rows="4" placeholder="Wort, Name oder ganzer Satz" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
     <div class="ue-box"><div class="ue-lab">${UE.rueck ? "In unserer Schrift" : "In " + S.kurz}</div><div id="ue-aus" class="${UE.rueck ? "" : S.klasse} ue-gross">${esc(fertig)}</div></div>
     <p class="hinweis">${istT ? (UE.sMod === "s" ? "Sindarin-Art: Der Vokal steht über dem Zeichen danach (wie am Tor von Moria). " : "Quenya-Art: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring). ") : ""}${S.hinweis}</p>
     <div class="box"><h2>Weitere Schriften aus Tolkiens Welt</h2>${WEITERE_SCHRIFTEN.map(([n, t]) => `<div class="ue-regel"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`;
@@ -713,7 +728,8 @@ function uebersetzer() {
     const ein = UE.text || "Elen síla lúmenn' omentielvo";
     inhalt = `
     <div class="ue-zeile"><select onchange="UE.aSpr=this.value;zeige()">${opt(UE.aSpr, TOLKIEN_SPR)}</select></div>
-    <div class="ue-box"><div class="ue-lab">Wort oder Satz in ${SPRACHEN[UE.aSpr].name}</div><textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text || ein)}</textarea></div>
+    <div class="ue-box"><div class="ue-lab">Wort oder Satz in ${SPRACHEN[UE.aSpr].name}</div><textarea id="ue-ein" rows="4" placeholder="Wort oder ganzer Satz" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text || ein)}</textarea>
+      ${SAETZE.filter(x => x.s === UE.aSpr).length ? `<div class="ue-chips">${SAETZE.filter(x => x.s === UE.aSpr).map(x => `<button onclick="UE.text=${esc(JSON.stringify(x.t))};zeige()">${esc(x.t.length > 34 ? x.t.slice(0, 32) + "…" : x.t)}</button>`).join("")}</div>` : ""}</div>
     <div class="ue-box"><div class="ue-lab">So spricht man es (betonte Silbe gross)</div><div id="ue-aus" class="ue-gross">${esc(aussprache(UE.text || ein, UE.aSpr))}</div>
       <button class="knopf" style="margin-top:10px" onclick="vorlesen()">🔊 Vorlesen</button></div>
     <div class="box"><h2>Regeln zur Aussprache</h2>${LAUTHINWEISE.map(([a, b]) => `<div class="ue-regel"><b>${a}</b><span>${b}</span></div>`).join("")}
@@ -725,7 +741,7 @@ function uebersetzer() {
       <div class="ue-woerter">${(nach[s] || []).slice().sort((x, y) => x.w.localeCompare(y.w, "de")).map(e => `<div><b>${esc(e.w)}</b> <span>${esc(e.de.join(", "))}</span> <small>${e.ok ? "✓" : "~"}</small></div>`).join("")}</div>`).join("")}`;
   }
   return `<h1 class="kopfz serif">🗣️ Sprachen von Arda</h1>
-  <div class="ue-tabs">${tabs.map(([k, n]) => `<button class="${UE.tab === k ? "an" : ""}" onclick="UE.tab='${k}';${k === "woerter" ? "" : "UE.text='';"}zeige()">${n}</button>`).join("")}</div>${inhalt}`;
+  <div class="ue-tabs">${tabs.map(([k, n]) => `<button class="${UE.tab === k ? "an" : ""}" onclick="ueTab('${k}')">${n}</button>`).join("")}</div>${inhalt}`;
 }
 function ueAusgabe(r, fehlen) {
   const zielName = SPRACHEN[UE.nach].name;
@@ -736,6 +752,7 @@ function ueAusgabe(r, fehlen) {
     `<div class="ue-wort">${r.teile.filter(t => t.w).map(t => t.treffer ? `<span><b>${esc(t.treffer.aus.w)}</b> = ${esc(t.treffer.aus.de.join(", "))} ${t.treffer.aus.ok ? "✓" : "~"}</span>` : `<span class="fehlt">«${esc(t.w)}» unbekannt</span>`).join(" · ")}</div>
     ${fehlen ? `<div class="ue-wort">‹…› = kein Wort bekannt. Tolkien hat nicht für alles ein Wort erfunden.</div>` : ""}`}
   ${tw ? `<div class="ue-wort"><div class="teng" style="font-size:28px;margin-top:6px">${esc(tengwar(tw, UE.nach === "q" ? "q" : "s"))}</div>Aussprache: <b>${esc(aussprache(tw, UE.nach))}</b></div>` : ""}
+  ${tw ? `<div class="ue-zeile" style="margin-top:10px"><button class="knopf" onclick="ueTab('laut')">🔊 Aussprache dieses Satzes</button><button class="knopf" onclick="ueTab('schrift')">✍️ In Schrift umwandeln</button></div>` : ""}
   ${zweiteElbensprache()}
   ${kiVergleich()}`;
 }
