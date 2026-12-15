@@ -45,6 +45,8 @@ body {
 }
 .serif { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
 button { font: inherit; color: inherit; cursor: pointer; }
+/* Tastatur: sichtbarer Rahmen um das gewählte Element */
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 6px; }
 a { color: inherit; text-decoration: none; }
 
 /* ===== Grundaufbau ===== */
@@ -375,9 +377,8 @@ a.l.blk { display: block; padding: 4px 0; }
   <a href="#/" data-r=""><span>🏠</span>Start</a>
   <a href="#/zeit" data-r="zeit"><span>⏳</span>Zeitleiste</a>
   <a href="#/baum" data-r="baum"><span>🌳</span>Stammbaum</a>
-  <a href="#/karte" data-r="karte"><span>🗺️</span>Karte</a>
   <a href="#/sprachen" data-r="sprachen"><span>🗣️</span>Übersetzer</a>
-  <a href="#/merk" data-r="merk"><span>⭐</span>Merkliste</a>
+  <a href="#/mehr" data-r="mehr"><span>☰</span>Mehr</a>
 </nav>
 
 <script src="data.js"></script>
@@ -389,13 +390,14 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="data-ausfuehrlich-2.js"></script>
 <script src="data-ausfuehrlich-3.js"></script>
 <script src="data-ausfuehrlich-4.js"></script>
+<script src="data-korrektur.js"></script>
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script src="qrcode.js"></script>
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "2.1";
+const VERSION = "2.2";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -404,6 +406,49 @@ const ZA_NAME = Object.fromEntries(ZEITALTER.map(z => [z.id, z.name]));
 const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // Text ohne Akzente, für die Suche (Manwë -> manwe)
 const flach = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+// ===== Suche =====
+// Suchtext pro Seite: Titel, Kurztext, Text, Steckbrief und alle «+»-Abschnitte (einmal aufbauen)
+let SUCH_INDEX = null;
+function suchIndex() {
+  if (!SUCH_INDEX) SUCH_INDEX = SEITEN.map(s => {
+    const roh = [s.text, JSON.stringify(s.info || {}), ...(s.teile || []).map(t => t.t + " " + t.x)].join(" ")
+      .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1").replace(/\[\[([^\]]+)\]\]/g, "$1");
+    const titel = flach(s.titel);
+    // Wörter aus Titel und «Andere Namen» für die Tippfehler-Suche
+    const namen = (titel + " " + flach((s.info || {})["Andere Namen"] || "")).split(/[^a-z0-9äöü]+/).filter(w => w.length > 2);
+    return { s, titel, kurz: flach(s.kurz || ""), alles: flach(roh), namen };
+  });
+  return SUCH_INDEX;
+}
+// Abstand zwischen zwei Wörtern (wie viele Buchstaben falsch, fehlend oder zu viel sind)
+function abstand(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let vor = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const jetzt = [i];
+    for (let j = 1; j <= b.length; j++) jetzt[j] = Math.min(vor[j] + 1, jetzt[j - 1] + 1, vor[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    vor = jetzt;
+  }
+  return vor[b.length];
+}
+// Gibt die passenden Seiten sortiert zurück. Wenn nichts genau passt: Tippfehler-Treffer (liste.unscharf = true)
+function sucheSeiten(q) {
+  const woerter = q.split(/\s+/).filter(Boolean);
+  const bewerte = (e) => e.titel.startsWith(q) ? 5 : e.titel.includes(q) ? 4 : e.kurz.includes(q) ? 3 : e.alles.includes(q) ? 2
+    : woerter.length > 1 && woerter.every(w => e.titel.includes(w) || e.kurz.includes(w) || e.alles.includes(w)) ? 1 : 0;
+  let liste = suchIndex().map(e => [bewerte(e), e]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]).map(([, e]) => e.s);
+  if (liste.length || q.length < 4) return liste;
+  // Tippfehler: jedes Suchwort darf 1 (ab 6 Buchstaben 2) Fehler haben
+  const erlaubt = (w) => w.length >= 6 ? 2 : 1;
+  liste = suchIndex().map(e => {
+    let summe = 0;
+    for (const w of woerter) { const d = Math.min(...e.namen.map(n => abstand(w, n))); if (d > erlaubt(w)) return null; summe += d; }
+    return [summe, e.s];
+  }).filter(Boolean).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+  liste.unscharf = true;
+  return liste;
+}
 
 // Wiki-Links [[id|Text]] in echte Links umwandeln, **fett** erlauben
 function verlinke(t) {
@@ -811,7 +856,10 @@ function baueMenue(route) {
   Object.entries(ARTEN).forEach(([k, a]) => eintr.push(["art/" + k, a.sym + " " + a.name]));
   eintr.push(["-"], ["zeit", "⏳ Zeitleiste"], ["baum", "🌳 Stammbäume"], ["karte", "🗺️ Karte"], ["sprachen", "🗣️ Übersetzer"], ["merk", "⭐ Merkliste"], ["-"], ["einst", "⚙️ Einstellungen"]);
   $("#seitenmenue").innerHTML = eintr.map(([r, t]) => r === "-" ? "<hr>" : `<a href="#/${r}" class="${route === r ? "an" : ""}">${t}</a>`).join("");
-  document.querySelectorAll("#unten a").forEach(a => a.classList.toggle("an", a.dataset.r === route.split("/")[0]));
+  // Auf dem Handy liegen Merkliste, Karte, Einstellungen und Quellen unter «Mehr»
+  const r0 = route.split("/")[0];
+  const unten = ["merk", "karte", "einst", "mehr"].includes(r0) ? "mehr" : r0;
+  document.querySelectorAll("#unten a").forEach(a => a.classList.toggle("an", a.dataset.r === unten));
 }
 
 // ===== Seiten (Router über die Adresse #/...) =====
@@ -831,8 +879,11 @@ function zeige() {
   else if (teil === "einst") inhalt.innerHTML = einstellungen();
   else if (teil === "verbinden") { inhalt.innerHTML = Sperre.verbindenSeite(); route = "einst"; }
   else if (teil.startsWith("verbinden=")) return;
-  else { inhalt.innerHTML = start(); route = ""; }
-  if (teil === "s") route = "art/" + (NACH_ID[wert]?.art || "");
+  else if (teil === "mehr") inhalt.innerHTML = mehrSeite();
+  else if (teil === "zufall") { const z = SEITEN[Math.floor(Math.random() * SEITEN.length)]; location.replace("#/s/" + z.id); return; }
+  else if (teil === "") { inhalt.innerHTML = start(); route = ""; }
+  else { inhalt.innerHTML = nichtGefunden(wert || teil); route = "weg"; }
+  if (teil === "s" && NACH_ID[wert]) route = "art/" + NACH_ID[wert].art;
   baueMenue(route);
   // Suchliste schliessen, wenn eine Seite geöffnet wird
   const tr = document.getElementById("treffer"); if (tr) tr.style.display = "none";
@@ -863,7 +914,7 @@ function artListe(art) {
   const ordnung = (s) => ZEITALTER.findIndex(z => z.id === s.za);
   const liste = SEITEN.filter(s => s.art === art).sort((x, y) => ordnung(x) - ordnung(y) || x.titel.localeCompare(y.titel, "de"));
   return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten</p>
-  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="hinw" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
+  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="mini" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
 }
 // Kleine runde Bilder in Listen nachladen
 async function ladeMinis() {
@@ -994,6 +1045,33 @@ function merkliste() {
   <div class="liste">${liste.length ? liste.map(s => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym} ${s.titel}</span><small>${ARTEN[s.art].name}</small></a>`).join("") : '<div class="leer">Noch keine Seiten gemerkt.</div>'}</div>`;
 }
 
+// ===== «Mehr»: alles, was nicht in die untere Leiste passt (Handy) =====
+function mehrSeite() {
+  const k = (h, sym, titel, klein) => `<a class="kachel" href="${h}"><span class="sym">${sym}</span><b>${titel}</b><small>${klein}</small></a>`;
+  return `<h1 class="kopfz serif">☰ Mehr</h1>
+  <div class="raster">
+    ${k("#/merk", "⭐", "Merkliste", lade("merk", []).length + " gemerkt")}
+    ${k("#/einst", "⚙️", "Einstellungen", "Stil, PIN, Abmelden")}
+    ${k("#/verbinden", "📱", "Gerät verbinden", "per QR-Code")}
+    ${k("#/zufall", "🎲", "Zufallsseite", "Überrasch mich")}
+    ${k("#/karte", "🗺️", "Karte", "in Arbeit")}
+    ${k("#/s/quellen", "📚", "Quellen", "Wikis und Bücher")}
+  </div>
+  <div class="titelzeile">Alle Bereiche</div>
+  <div class="raster">${Object.entries(ARTEN).map(([a, x]) => k("#/art/" + a, x.sym, x.name, SEITEN.filter(s => s.art === a).length + " Seiten")).join("")}</div>
+  <p class="fuss">Version ${VERSION}</p>`;
+}
+
+// ===== Adresse gibt es nicht (z. B. alter Link) =====
+function nichtGefunden(was) {
+  const q = flach(decodeURIComponent(String(was || "")).replace(/-/g, " "));
+  const vorschlag = q ? sucheSeiten(q).slice(0, 5) : [];
+  return `<h1 class="kopfz serif">🧭 Seite nicht gefunden</h1>
+  <p class="hinweis">Diese Seite gibt es (noch) nicht im Wiki${was ? ": «" + esc(decodeURIComponent(was)) + "»" : ""}.</p>
+  ${vorschlag.length ? `<div class="titelzeile">Meintest du …</div><div class="liste">${vorschlag.map(s => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym} ${esc(s.titel)}</span><small>${esc(ARTEN[s.art].name)}</small></a>`).join("")}</div>` : ""}
+  <div class="raster" style="margin-top:14px"><a class="kachel" href="#/"><span class="sym">🏠</span><b>Zur Startseite</b><small>Neu beginnen</small></a><a class="kachel" href="#/zufall"><span class="sym">🎲</span><b>Zufallsseite</b><small>Überrasch mich</small></a></div>`;
+}
+
 function einstellungen() {
   const s = lade("stil", "A");
   return `<h1 class="kopfz serif">⚙️ Einstellungen</h1>
@@ -1068,7 +1146,7 @@ async function ladeBild(id) {
   const platz = $("#bildplatz"); if (!platz) return;
   const b = await BildDB.hole(id);
   if (b) {
-    platz.innerHTML = `<img class="hg" src="${esc(b.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(b.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
+    platz.innerHTML = `<img class="hg" src="${esc(b.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(b.src)}" alt="Bild: ${esc(NACH_ID[id]?.titel || "")}" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
     $("#bildquelle").innerHTML = `<p class="quelle">Quelle: ${esc(b.quelle || "eigenes Bild")} · <a href="javascript:bildEntfernen('${id}')" style="text-decoration:underline">entfernen</a></p>`;
     return;
   }
@@ -1077,7 +1155,7 @@ async function ladeBild(id) {
   const t = tgTitel(s); const c = await holeBilder([t]); const tg = c[t];
   if (!tg || !$("#bildplatz") || location.hash !== "#/s/" + id) return;
   const k = kuenstler(tg.datei);
-  $("#bildplatz").innerHTML = `<img class="hg" src="${esc(tg.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(tg.src)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
+  $("#bildplatz").innerHTML = `<img class="hg" src="${esc(tg.src)}" alt="" aria-hidden="true" referrerpolicy="no-referrer"><img src="${esc(tg.src)}" alt="Bild: ${esc(s.titel)}" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='';heroBild(false)">`; heroBild(true);
   $("#bildquelle").innerHTML = `<p class="quelle">Bild: ${k ? esc(k) + " · " : ""}<a href="https://tolkiengateway.net/wiki/${encodeURIComponent(tg.seite.replace(/ /g, "_"))}" target="_blank" rel="noreferrer" style="text-decoration:underline">Tolkien Gateway</a> · nur zur privaten Ansicht</p>`;
 }
 // Hero umschalten: mit Bild (gross) oder ohne Bild (schmaler Farbbalken mit Symbol)
@@ -1135,10 +1213,10 @@ const feld = $("#suchfeld"), treffer = $("#treffer");
 feld.addEventListener("input", () => {
   const q = flach(feld.value.trim());
   if (q.length < 2) { treffer.style.display = "none"; return; }
-  // Titel zuerst, dann Kurztext, dann ganzer Text
-  const bewerte = (s) => flach(s.titel).startsWith(q) ? 3 : flach(s.titel).includes(q) ? 2 : flach(s.kurz).includes(q) ? 1 : flach(s.text + JSON.stringify(s.info || {})).includes(q) ? 0.5 : 0;
-  const liste = SEITEN.map(s => [bewerte(s), s]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]).slice(0, 12);
-  treffer.innerHTML = liste.length ? liste.map(([, s]) => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym}</span><span>${s.titel}<small>${esc(s.kurz)}</small></span></a>`).join("")
+  const alle = sucheSeiten(q), liste = alle.slice(0, 12);
+  const unscharf = liste.length && alle.unscharf;
+  treffer.innerHTML = liste.length ? (unscharf ? '<div class="leer" style="padding:8px 12px">Kein genauer Treffer. Meintest du:</div>' : "") +
+    liste.map(s => `<a href="#/s/${s.id}"><span>${ARTEN[s.art].sym}</span><span>${s.titel}<small>${esc(s.kurz)}</small></span></a>`).join("")
     : '<div class="leer" style="padding:12px">Nichts gefunden.</div>';
   treffer.style.display = "block";
 });
