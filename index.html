@@ -207,6 +207,25 @@ a.l:hover { border-bottom-color: var(--link); }
 .faceid { margin-top: 20px; border: 1px solid var(--akzent); background: none; color: var(--akzent); border-radius: 24px; padding: 12px 22px; font-size: 16px; min-height: 48px; }
 .klein-link { margin-top: 14px; background: none; border: 0; color: var(--text2); text-decoration: underline; font-size: 14px; }
 
+/* ===== Anmeldung + Gerät verbinden ===== */
+.login { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; text-align: left; }
+.login label { display: flex; flex-direction: column; gap: 5px; color: var(--text2); font-size: 14px; }
+.login input:not([type=checkbox]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--rand); background: var(--bg2); color: var(--text); min-height: 48px; }
+.login input:focus { outline: 2px solid var(--akzent); outline-offset: 1px; }
+.login .haken { flex-direction: row; align-items: center; gap: 10px; color: var(--text); font-size: 15px; }
+.login .haken input { width: 22px; height: 22px; accent-color: var(--akzent); }
+.login.wackel { animation: wackel .35s; }
+#sperre .gross { margin-top: 8px; width: 100%; max-width: 320px; border: 0; border-radius: 24px; background: var(--akzent); color: var(--bg); font-size: 17px; font-weight: bold; padding: 14px; min-height: 52px; text-align: center; }
+[data-stil="C"] #sperre .gross { color: #fff; }
+#sperre .faceid { width: 100%; max-width: 320px; }
+#sperre p.rot, .rot { color: #d9776a !important; }
+#sperre .hinw, .verbinden .hinw { font-size: 13px; color: var(--text2); }
+.qr-bild { background: #fff; border-radius: 14px; padding: 6px; width: min(280px, 80vw); margin: 14px auto 6px; }
+.qr-bild svg { display: block; width: 100%; height: auto; }
+.qr-bild.alt { opacity: .2; }
+.qr-uhr { text-align: center; color: var(--text2); font-size: 14px; }
+.verbinden .zeile-knoepfe { justify-content: center; flex-wrap: wrap; }
+
 /* ===== Übersetzer «Sprachen von Arda» ===== */
 @font-face { font-family: "Alcarin Tengwar"; src: url("fonts/AlcarinTengwar-Regular.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Noto Sans Runic"; src: url("fonts/NotoSansRunic.woff2") format("woff2"); font-display: swap; }
@@ -276,9 +295,10 @@ a.l:hover { border-bottom-color: var(--link); }
 <script src="data-orte.js"></script>
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
+<script src="qrcode.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.9";
+const VERSION = "1.0";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -371,35 +391,97 @@ const BildDB = {
 };
 
 
-// ===== Sperre mit PIN und Face ID =====
-// Hinweis: Die Sperre schützt die Ansicht auf dem Gerät. Die Texte selbst liegen öffentlich auf GitHub.
+// ===== Anmeldung mit Name + PIN, Geräte verbinden per QR-Code =====
+// Hinweis: Der Login schützt die Ansicht auf dem Gerät. Die Texte selbst liegen öffentlich auf GitHub.
+// Gespeichert wird nur auf dem Gerät (localStorage): name, pin (Hash), salz, angemeldet, faceid, faceidStart.
 const Sperre = {
-  eingabe: "", modus: "", erstePin: "", fehler: 0, sperrBis: 0, versteckt: 0,
-  async hash(pin) {
-    const salz = lade("salz", null) || (() => { const z = crypto.getRandomValues(new Uint8Array(16)).join("."); speichere("salz", z); return z; })();
+  eingabe: "", modus: "", erstePin: "", fehler: 0, sperrBis: 0, versteckt: 0, empfangen: null, rohLink: "",
+  async hash(pin, salzVorgabe) {
+    const salz = salzVorgabe || lade("salz", null) || (() => { const z = crypto.getRandomValues(new Uint8Array(16)).join("."); speichere("salz", z); return z; })();
     const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salz + ":" + pin));
     return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, "0")).join("");
   },
   hatPin: () => !!lade("pin", null),
+  name: () => lade("name", ""),
+  angemeldet: () => lade("angemeldet", false) === true || sessionStorage.getItem("arda:offen") === "1",
   faceIdAn: () => !!lade("faceid", null),
+  faceIdStart: () => !!lade("faceid", null) && lade("faceidStart", false) === true,
   faceIdMoeglich: async () => !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()),
+
+  // --- Anmelde-Formular: beim ersten Mal Name + PIN festlegen, später Name + PIN prüfen ---
+  anmelden(meldung) {
+    const neu = !this.hatPin();
+    const el = $("#sperre"); el.hidden = false;
+    el.innerHTML = `<div class="zeichen">✦</div><h1 class="serif">${neu ? "Willkommen" : "Anmelden"}</h1>
+      <p id="sp-text">${meldung || (neu ? "Einmal anmelden, dann merkt sich dieses Gerät dich." : "Gib deinen Namen und deine PIN ein.")}</p>
+      <form class="login" onsubmit="Sperre.anmeldenPruefen(event)">
+        <label>Dein Name<input id="lg-name" autocomplete="username" value="${esc(this.name())}" required maxlength="30"></label>
+        <label>${neu ? "PIN festlegen (4 Ziffern)" : "PIN (4 Ziffern)"}<input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="${neu ? "new-password" : "current-password"}" required></label>
+        ${neu ? `<label>PIN wiederholen<input id="lg-pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>` : ""}
+        <label class="haken"><input type="checkbox" id="lg-bleiben" checked> Angemeldet bleiben</label>
+        <button class="gross" type="submit">${neu ? "Los geht's" : "Anmelden"}</button>
+      </form>
+      ${this.faceIdAn() && !neu ? `<button class="faceid" onclick="Sperre.faceId()">🙂 Mit Face ID anmelden</button>` : ""}
+      <button class="klein-link" onclick="Sperre.linkEinfuegen()">🔗 Von anderem Gerät übernehmen</button>
+      ${!neu ? `<button class="klein-link" onclick="Sperre.vergessen()">PIN vergessen?</button>` : ""}`;
+    setTimeout(() => (this.name() ? $("#lg-pin") : $("#lg-name"))?.focus(), 100);
+  },
+  async anmeldenPruefen(e) {
+    e.preventDefault();
+    const name = $("#lg-name").value.trim(), pin = $("#lg-pin").value, bleiben = $("#lg-bleiben").checked;
+    if (Date.now() < this.sperrBis) return this.fehlerText("Zu viele Versuche. Bitte " + Math.ceil((this.sperrBis - Date.now()) / 1000) + " Sekunden warten.");
+    if (!name) return this.fehlerText("Bitte gib deinen Namen ein.");
+    if (!/^\d{4}$/.test(pin)) return this.fehlerText("Die PIN hat genau 4 Ziffern.");
+    if (!this.hatPin()) {
+      if (pin !== $("#lg-pin2").value) return this.fehlerText("Die beiden PINs stimmen nicht überein.");
+      speichere("pin", await this.hash(pin)); speichere("name", name);
+      this.fertig(bleiben);
+      if (!this.faceIdAn() && await this.faceIdMoeglich()) setTimeout(() => this.faceIdFrage(), 300);
+      return;
+    }
+    const nameOk = !this.name() || this.name().toLowerCase() === name.toLowerCase();
+    if (nameOk && await this.hash(pin) === lade("pin", "")) {
+      this.fehler = 0;
+      if (!this.name()) speichere("name", name); // ältere Version hatte noch keinen Namen
+      this.fertig(bleiben);
+    } else {
+      this.fehler++;
+      if (this.fehler >= 5) { this.sperrBis = Date.now() + 30000; this.fehler = 0; return this.fehlerText("Zu viele Versuche. Bitte 30 Sekunden warten."); }
+      this.fehlerText("Name oder PIN stimmt nicht. Noch " + (5 - this.fehler) + " Versuche.");
+    }
+  },
+  fehlerText(t) { const p = $("#sp-text"); p.textContent = t; p.classList.add("rot"); const f = $(".login"); if (f) { f.classList.remove("wackel"); void f.offsetWidth; f.classList.add("wackel"); } },
+  // Angemeldet: «bleiben» = dauerhaft auf dem Gerät, sonst nur bis der Browser geschlossen wird
+  fertig(bleiben) {
+    if (bleiben) speichere("angemeldet", true); else { localStorage.removeItem("arda:angemeldet"); }
+    sessionStorage.setItem("arda:offen", "1");
+    this.entsperren();
+  },
+  abmelden() {
+    if (!confirm("Abmelden? Deine Merkliste und Bilder bleiben auf dem Gerät. Zum Öffnen brauchst du dann wieder Name und PIN.")) return;
+    localStorage.removeItem("arda:angemeldet"); sessionStorage.removeItem("arda:offen");
+    location.hash = "#/"; this.anmelden();
+  },
+
+  // --- PIN-Tastatur (für «PIN ändern» und Face-ID-Sperre beim Öffnen) ---
   zeige(modus) {
     this.modus = modus; this.eingabe = "";
-    const titel = { neu: "PIN festlegen", bestaetigen: "PIN wiederholen", sperre: "Gesperrt", alt: "Bisherige PIN" }[modus];
-    const text = { neu: "Wähle eine 4-stellige PIN. Sie schützt dein Wiki auf diesem Gerät.", bestaetigen: "Gib die gleiche PIN noch einmal ein.",
-      sperre: "Gib deine PIN ein.", alt: "Gib zuerst deine bisherige PIN ein." }[modus];
+    const titel = { neu: "Neue PIN", bestaetigen: "PIN wiederholen", sperre: "Hallo " + esc(this.name()), alt: "Bisherige PIN" }[modus];
+    const text = { neu: "Wähle eine neue 4-stellige PIN.", bestaetigen: "Gib die gleiche PIN noch einmal ein.",
+      sperre: "Entsperre mit Face ID oder PIN.", alt: "Gib zuerst deine bisherige PIN ein." }[modus];
     const el = $("#sperre"); el.hidden = false;
     el.innerHTML = `<div class="zeichen">✦</div><h1 class="serif">${titel}</h1><p id="sp-text">${text}</p>
       <div class="punkte" id="punkte">${"<i></i>".repeat(4)}</div>
       <div class="tasten">${[1,2,3,4,5,6,7,8,9].map(n => `<button onclick="Sperre.taste('${n}')">${n}</button>`).join("")}
-        <button class="leise" onclick="Sperre.abbrechen()">${modus !== "sperre" && this.hatPin() ? "Abbrechen" : ""}</button>
+        <button class="leise" onclick="Sperre.abbrechen()">${modus !== "sperre" ? "Abbrechen" : ""}</button>
         <button onclick="Sperre.taste('0')">0</button><button class="leise" onclick="Sperre.zurueck()">⌫</button></div>
       ${modus === "sperre" && this.faceIdAn() ? `<button class="faceid" onclick="Sperre.faceId()">🙂 Mit Face ID entsperren</button>` : ""}
       ${modus === "sperre" ? `<button class="klein-link" onclick="Sperre.vergessen()">PIN vergessen?</button>` : ""}`;
+    if (modus === "sperre" && this.faceIdAn()) setTimeout(() => this.faceId(), 400);
   },
   male() { document.querySelectorAll("#punkte i").forEach((p, i) => p.classList.toggle("voll", i < this.eingabe.length)); },
   zurueck() { this.eingabe = this.eingabe.slice(0, -1); this.male(); },
-  abbrechen() { if (this.modus !== "sperre" && this.hatPin()) { $("#sperre").hidden = true; zeige(); } },
+  abbrechen() { if (this.modus !== "sperre") { $("#sperre").hidden = true; zeige(); } },
   falsch(text) {
     const p = $("#punkte"); p.classList.remove("wackel"); void p.offsetWidth; p.classList.add("wackel");
     $("#sp-text").textContent = text; this.eingabe = ""; setTimeout(() => this.male(), 300);
@@ -413,8 +495,7 @@ const Sperre = {
     if (this.modus === "neu") { this.erstePin = pin; setTimeout(() => this.zeige("bestaetigen"), 200); }
     else if (this.modus === "bestaetigen") {
       if (pin !== this.erstePin) return this.falsch("Die PINs stimmen nicht überein. Nochmals versuchen.");
-      speichere("pin", await this.hash(pin)); this.entsperren();
-      if (!this.faceIdAn() && await this.faceIdMoeglich()) setTimeout(() => this.faceIdFrage(), 300);
+      speichere("pin", await this.hash(pin)); this.entsperren(); alert("Deine neue PIN ist gespeichert.");
     } else {
       if (await this.hash(pin) === lade("pin", "")) {
         this.fehler = 0;
@@ -427,7 +508,8 @@ const Sperre = {
     }
   },
   entsperren() { $("#sperre").hidden = true; $("#sperre").innerHTML = ""; sessionStorage.setItem("arda:offen", "1"); zeige(); },
-  // Face ID einrichten: der Browser legt einen Schlüssel (Passkey) auf diesem Gerät an
+
+  // --- Face ID (Passkey auf diesem Gerät) ---
   async faceIdEinrichten() {
     try {
       const c = await navigator.credentials.create({ publicKey: {
@@ -447,28 +529,126 @@ const Sperre = {
       const id = Uint8Array.from(atob(lade("faceid", "")), c => c.charCodeAt(0));
       await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)),
         allowCredentials: [{ type: "public-key", id }], userVerification: "required", timeout: 60000 } });
-      this.entsperren();
-    } catch (e) { $("#sp-text").textContent = "Face ID hat nicht geklappt. Bitte PIN eingeben."; }
+      if (this.modus === "sperre" || !$("#lg-name")) this.entsperren(); else this.fertig(true);
+    } catch (e) { const t = $("#sp-text"); if (t) t.textContent = "Face ID hat nicht geklappt. Bitte PIN eingeben."; }
   },
   faceIdFrage() {
-    if (confirm("Möchtest du das Wiki künftig auch mit Face ID entsperren?")) this.faceIdEinrichten();
+    if (confirm("Möchtest du dich auf diesem Gerät künftig auch mit Face ID anmelden können?")) this.faceIdEinrichten();
   },
   vergessen() {
-    if (!confirm("PIN zurücksetzen? Dabei werden deine Merkliste, der Verlauf und deine eigenen Bilder auf diesem Gerät gelöscht. Die Wiki-Texte bleiben.")) return;
-    ["pin", "faceid", "salz", "merk", "zuletzt"].forEach(k => localStorage.removeItem("arda:" + k));
-    BildDB.leeren().then(() => this.zeige("neu"));
+    if (!confirm("PIN zurücksetzen? Dabei werden Name, PIN, Merkliste, Verlauf und deine eigenen Bilder auf diesem Gerät gelöscht. Die Wiki-Texte bleiben.\n\nTipp: Hast du ein anderes Gerät, auf dem du angemeldet bist? Dann verbinde dieses Gerät lieber per QR-Code neu.")) return;
+    ["pin", "faceid", "faceidStart", "salz", "name", "angemeldet", "merk", "zuletzt"].forEach(k => localStorage.removeItem("arda:" + k));
+    sessionStorage.removeItem("arda:offen");
+    BildDB.leeren().then(() => this.anmelden());
   },
-  // Beim Start: PIN festlegen oder entsperren
+
+  // --- Gerät verbinden: Login als Link im QR-Code weitergeben (ohne Server) ---
+  // Der Link enthält Name, PIN-Hash, Salz, Stil und Merkliste. Er gilt 10 Minuten.
+  GUELTIG: 10 * 60 * 1000,
+  paket() {
+    const daten = { v: 1, n: this.name(), p: lade("pin", ""), s: lade("salz", ""), t: Date.now(), st: lade("stil", "A"), m: lade("merk", []) };
+    const json = JSON.stringify(daten);
+    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return location.origin + location.pathname + "#verbinden=" + b64;
+  },
+  lesePaket(b64) {
+    try {
+      const roh = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
+      const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(roh, c => c.charCodeAt(0))));
+      return d && d.v === 1 && d.n && d.p && d.s ? d : null;
+    } catch { return null; }
+  },
+  // Seite «Gerät verbinden» mit QR-Code
+  verbindenSeite() {
+    if (!this.hatPin() || !this.name()) return `<div class="box"><p>Bitte zuerst anmelden.</p></div>`;
+    let link = this.paket();
+    // Merkliste weglassen, wenn der Code sonst zu gross wird
+    if (link.length > 1800) { const d = this.lesePaket(link.split("#verbinden=")[1]); d.m = []; link = location.origin + location.pathname + "#verbinden=" + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+    this.rohLink = link;
+    let svg = "";
+    try { const q = qrcode(0, "L"); q.addData(link); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { svg = "<p>QR-Code konnte nicht erstellt werden.</p>"; }
+    clearInterval(this.uhr);
+    const bis = Date.now() + this.GUELTIG;
+    this.uhr = setInterval(() => {
+      const el = document.getElementById("qr-uhr"); if (!el) return clearInterval(this.uhr);
+      const rest = bis - Date.now();
+      if (rest <= 0) { clearInterval(this.uhr); el.textContent = "Abgelaufen."; document.getElementById("qr-bild").classList.add("alt"); return; }
+      el.textContent = "Gültig noch " + Math.floor(rest / 60000) + ":" + String(Math.floor(rest / 1000) % 60).padStart(2, "0") + " Minuten";
+    }, 1000);
+    return `<h1 class="kopfz serif">🔗 Gerät verbinden</h1>
+    <div class="box verbinden"><p><b>So geht's:</b> Öffne auf dem anderen Gerät die <b>Kamera</b> und richte sie auf den Code. Tippe auf den Link, der erscheint, und dann auf <b>«Verbinden»</b>.</p>
+      <div class="qr-bild" id="qr-bild">${svg}</div>
+      <p class="qr-uhr" id="qr-uhr">Gültig noch 10:00 Minuten</p>
+      <div class="zeile-knoepfe"><button onclick="Sperre.linkKopieren()">📋 Link kopieren</button><button onclick="zeige()">🔄 Neuer Code</button></div>
+      <p class="hinw">Kein Kamera-Gerät zur Hand? Kopiere den Link, schicke ihn dir selbst (z. B. per Notiz oder Mail) und öffne ihn auf dem anderen Gerät.</p></div>
+    <div class="box"><h2>Gut zu wissen</h2><p>Übertragen werden: dein Name, deine PIN (verschlüsselt), dein Stil und deine Merkliste. Eigene Bilder und Face ID bleiben auf diesem Gerät.</p>
+      <p>Danach sind die Geräte <b>nicht</b> laufend verbunden: Was du später auf einem Gerät merkst, erscheint nicht automatisch auf dem anderen. Du kannst aber jederzeit neu verbinden; die Merkliste wird dann zusammengeführt.</p>
+      <p class="hinw">Ehrlich: Wer den Code fotografiert, kann sich 10 Minuten lang damit anmelden. Zeige ihn darum nur dir selbst.</p></div>`;
+  },
+  linkKopieren(link) {
+    const l = link || this.rohLink;
+    (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => alert("Link kopiert."), () => prompt("Link kopieren:", l));
+  },
+  // Link von Hand einfügen (z. B. in der Home-Bildschirm-App auf dem iPhone)
+  linkEinfuegen() {
+    const l = prompt("Füge hier den Link vom anderen Gerät ein:");
+    if (!l) return;
+    const teil = l.split("#verbinden=")[1];
+    if (!teil) return alert("Das ist kein Verbindungs-Link. Erzeuge auf dem anderen Gerät unter Einstellungen › Gerät verbinden einen neuen.");
+    this.empfangen = teil; this.verbindenFrage();
+  },
+  // Empfangen: das Wiki wurde über den QR-Link geöffnet
+  verbindenFrage() {
+    const d = this.lesePaket(this.empfangen || "");
+    const el = $("#sperre"); el.hidden = false;
+    if (!d) { el.innerHTML = `<div class="zeichen">✦</div><h1 class="serif">Link ungültig</h1><p>Dieser Verbindungs-Link ist beschädigt. Erzeuge auf dem anderen Gerät einen neuen Code.</p><button class="gross" onclick="Sperre.verbindenEnde()">Weiter</button>`; return; }
+    if (Date.now() - d.t > this.GUELTIG || d.t - Date.now() > this.GUELTIG) { el.innerHTML = `<div class="zeichen">⌛</div><h1 class="serif">Code abgelaufen</h1><p>Der Code gilt nur 10 Minuten. Erzeuge auf dem anderen Gerät unter <b>Einstellungen › Gerät verbinden</b> einen neuen.</p><button class="gross" onclick="Sperre.verbindenEnde()">Weiter</button>`; return; }
+    const anderer = this.hatPin() && this.name() && this.name().toLowerCase() !== d.n.toLowerCase();
+    el.innerHTML = `<div class="zeichen">🔗</div><h1 class="serif">Mit «${esc(d.n)}» verbinden?</h1>
+      <p>Dieses Gerät übernimmt deinen Login, deinen Stil${d.m.length ? " und deine Merkliste (" + d.m.length + " Seiten)" : ""}. Danach öffnet sich das Wiki direkt, ohne PIN.</p>
+      ${anderer ? `<p class="rot">Achtung: Hier ist schon «${esc(this.name())}» angemeldet. Das wird ersetzt.</p>` : ""}
+      <button class="gross" onclick="Sperre.verbindenJa()">Verbinden</button>
+      <button class="faceid" onclick="Sperre.verbindenEnde()">Abbrechen</button>`;
+  },
+  verbindenJa() {
+    const d = this.lesePaket(this.empfangen);
+    const link = location.origin + location.pathname + "#verbinden=" + this.empfangen;
+    // PIN-Hash und Salz gehören zusammen; Face ID dieses Geräts passt danach nicht mehr sicher -> ausschalten
+    if (lade("salz", "") !== d.s) { localStorage.removeItem("arda:faceid"); localStorage.removeItem("arda:faceidStart"); }
+    speichere("name", d.n); speichere("pin", d.p); speichere("salz", d.s);
+    if (d.st) { speichere("stil", d.st); if (typeof setzeStil === "function") setzeStil(d.st); }
+    const merk = lade("merk", []); speichere("merk", [...new Set([...merk, ...(d.m || [])])]);
+    speichere("angemeldet", true); sessionStorage.setItem("arda:offen", "1");
+    this.empfangen = null;
+    history.replaceState(null, "", location.pathname + "#/");
+    const el = $("#sperre");
+    el.innerHTML = `<div class="zeichen">✓</div><h1 class="serif">Verbunden</h1><p>Hallo ${esc(d.n)}! Dieses Gerät ist jetzt angemeldet.</p>
+      <p class="hinw">Nutzt du das Wiki auf dem iPhone als App vom Home-Bildschirm? Die App hat einen eigenen Speicher. Kopiere dann diesen Link, öffne die App und tippe dort auf «Von anderem Gerät übernehmen».</p>
+      <button class="gross" onclick="Sperre.entsperren()">Zum Wiki</button>
+      <button class="faceid" onclick="Sperre.linkKopieren('${link}')">📋 Link für die App kopieren</button>`;
+  },
+  verbindenEnde() {
+    this.empfangen = null;
+    history.replaceState(null, "", location.pathname + "#/");
+    $("#sperre").hidden = true; this.start();
+  },
+
+  // --- Beim Start ---
   start() {
-    if (!this.hatPin()) return this.zeige("neu");
-    if (sessionStorage.getItem("arda:offen") !== "1") return this.zeige("sperre");
+    const h = location.hash;
+    if (h.startsWith("#verbinden=")) { this.empfangen = h.slice(11); return this.verbindenFrage(); }
+    if (!this.hatPin() || !this.name() || !this.angemeldet()) return this.anmelden();
+    if (this.faceIdStart() && sessionStorage.getItem("arda:offen") !== "1") return this.zeige("sperre");
+    sessionStorage.setItem("arda:offen", "1");
   }
 };
-// Nach 2 Minuten im Hintergrund wieder sperren
+// Nur wenn «Face ID beim Öffnen» an ist: nach 2 Minuten im Hintergrund wieder sperren
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) Sperre.versteckt = Date.now();
-  else if (Sperre.hatPin() && Sperre.versteckt && Date.now() - Sperre.versteckt > 120000) { sessionStorage.removeItem("arda:offen"); Sperre.zeige("sperre"); }
+  else if (Sperre.faceIdStart() && Sperre.versteckt && Date.now() - Sperre.versteckt > 120000) { sessionStorage.removeItem("arda:offen"); Sperre.zeige("sperre"); }
 });
+// QR-Link geöffnet, während das Wiki schon offen ist
+window.addEventListener("hashchange", () => { if (location.hash.startsWith("#verbinden=")) { Sperre.empfangen = location.hash.slice(11); Sperre.verbindenFrage(); } });
 
 // ===== Stil (A Pergament & Gold = Standard) =====
 const STILE = {
@@ -507,6 +687,8 @@ function zeige() {
   else if (teil === "merk") inhalt.innerHTML = merkliste();
   else if (teil === "sprachen") inhalt.innerHTML = uebersetzer();
   else if (teil === "einst") inhalt.innerHTML = einstellungen();
+  else if (teil === "verbinden") { inhalt.innerHTML = Sperre.verbindenSeite(); route = "einst"; }
+  else if (teil.startsWith("verbinden=")) return;
   else { inhalt.innerHTML = start(); route = ""; }
   if (teil === "s") route = "art/" + (NACH_ID[wert]?.art || "");
   baueMenue(route);
@@ -521,7 +703,7 @@ function zeige() {
 function start() {
   const zuletzt = lade("zuletzt", []).map(id => NACH_ID[id]).filter(Boolean).slice(0, 5);
   return `
-  <div class="willkommen"><h1 class="serif">Willkommen in Arda</h1>
+  <div class="willkommen"><h1 class="serif">${Sperre.name() ? "Hallo " + esc(Sperre.name()) : "Willkommen in Arda"}</h1>
     <p>${SEITEN.length} Seiten über die Valar, die Zeitalter, Tolkien und die Verfilmungen. Tippe auf einen Bereich oder suche oben.</p></div>
   <div class="titelzeile">Zeitalter</div>
   <div class="raster za">${ZEITALTER.map(z => `<a class="kachel" href="#/s/${z.id}"><b>${z.name}</b><small>${z.unter}</small></a>`).join("")}</div>
@@ -539,7 +721,7 @@ function artListe(art) {
   const ordnung = (s) => ZEITALTER.findIndex(z => z.id === s.za);
   const liste = SEITEN.filter(s => s.art === art).sort((x, y) => ordnung(x) - ordnung(y) || x.titel.localeCompare(y.titel, "de"));
   return `<h1 class="kopfz serif">${a.sym} ${a.name}</h1><p class="hinweis">${liste.length} Seiten</p>
-  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="mini" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
+  <div class="liste">${liste.map(s => `<a href="#/s/${s.id}"><span class="hinw" data-tg="${esc(tgTitel(s))}">${ARTEN[s.art].sym}</span><span style="flex:1"><b>${s.titel}</b><br><small>${esc(s.kurz)}</small></span><small>${s.za ? ZA_NAME[s.za] : ""}</small></a>`).join("")}</div>`;
 }
 // Kleine runde Bilder in Listen nachladen
 async function ladeMinis() {
@@ -634,11 +816,14 @@ function einstellungen() {
   return `<h1 class="kopfz serif">⚙️ Einstellungen</h1>
   <div class="box"><h2>Aussehen</h2><div class="stile">${Object.entries(STILE).map(([k, v]) =>
     `<button class="stilwahl ${s === k ? "an" : ""}" onclick="setzeStil('${k}');zeige()"><b>${k}</b> · ${v.name}${k === "A" ? "<br><small>Standard</small>" : ""}<div class="farben">${v.farben.map(f => `<i style="background:${f}"></i>`).join("")}</div></button>`).join("")}</div></div>
-  <div class="box"><h2>🔒 Sperre</h2><p>Das Wiki ist mit einer PIN geschützt${Sperre.faceIdAn() ? " und lässt sich mit Face ID entsperren" : ""}. Nach 2 Minuten im Hintergrund sperrt es sich wieder.</p>
-  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="Sperre.zeige('alt')">PIN ändern</button>
-  ${Sperre.faceIdAn() ? `<button onclick="speichere('faceid',null);localStorage.removeItem('arda:faceid');zeige()">Face ID ausschalten</button>` : `<button onclick="Sperre.faceIdEinrichten()">🙂 Face ID einschalten</button>`}
-  <button onclick="sessionStorage.removeItem('arda:offen');Sperre.zeige('sperre')">Jetzt sperren</button></div>
-  <p style="font-size:13px;color:var(--text2);margin-top:10px">Ehrlich gesagt: Die Sperre schützt die Ansicht auf deinen Geräten. Die Wiki-Texte liegen öffentlich auf GitHub; deine Bilder und Listen dagegen nur auf dem Gerät.</p></div>
+  <div class="box"><h2>👤 Anmeldung</h2><p>Angemeldet als <b>${esc(Sperre.name())}</b>${lade("angemeldet", false) === true ? " · bleibt angemeldet, auch nach dem Schliessen" : " · bis der Browser geschlossen wird"}.</p>
+  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button class="ja" onclick="location.hash='#/verbinden'">🔗 Gerät verbinden (QR-Code)</button>
+  <button onclick="Sperre.zeige('alt')">PIN ändern</button><button onclick="Sperre.abmelden()">Abmelden</button></div>
+  <h2 style="margin-top:16px">🙂 Face ID</h2>
+  <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap">${Sperre.faceIdAn()
+    ? `<button onclick="speichere('faceidStart',${!Sperre.faceIdStart()});zeige()">${Sperre.faceIdStart() ? "✓ Beim Öffnen Face ID verlangen" : "Beim Öffnen Face ID verlangen"}</button><button onclick="localStorage.removeItem('arda:faceid');localStorage.removeItem('arda:faceidStart');zeige()">Face ID ausschalten</button>`
+    : `<button onclick="Sperre.faceIdEinrichten()">Face ID einschalten</button>`}</div>
+  <p style="font-size:13px;color:var(--text2);margin-top:10px">Ehrlich gesagt: Der Login schützt die Ansicht auf deinen Geräten. Die Wiki-Texte liegen öffentlich auf GitHub; deine Bilder und Listen dagegen nur auf dem Gerät.</p></div>
   <div class="box"><h2>🖼️ Bilder</h2><p>Bilder werden automatisch aus dem Fan-Wiki «Tolkien Gateway» geladen. Viele sind Werke von Künstlern; sie werden nur in deinem Browser angezeigt und nie auf GitHub gespeichert. Eigene Bilder haben immer Vorrang.</p>
   <div class="zeile-knoepfe" style="justify-content:flex-start;flex-wrap:wrap"><button onclick="speichere('autobilder',${!autoBilder()});zeige()">${autoBilder() ? "Automatische Bilder ausschalten" : "Automatische Bilder einschalten"}</button>
   <button onclick="localStorage.removeItem('arda:bildcache');location.reload()">Bilder neu suchen</button></div></div>
