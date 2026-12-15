@@ -1,0 +1,746 @@
+// =====================================================================
+// Übersetzer «Sprachen von Arda» (ab Version 0.5)
+// Wörter ⇄ Deutsch/Englisch, Schrift (Tengwar, Runen) hin und zurück, Aussprache.
+// Wörterbuch-Zeilen: Sprache | Wort | Deutsch | Englisch | Beleg (1 = von Tolkien, ~ = aus Fan-Quellen/unsicher)
+// Mehrere Bedeutungen mit «/» trennen. Sprachen: q Quenya, s Sindarin, k Khuzdul,
+// b Schwarze Sprache, a Adûnaisch, r Rohirrisch, w Westron (Gemeinsprache).
+// =====================================================================
+const SPRACHEN = {
+  de: { name: "Deutsch" }, en: { name: "Englisch" },
+  q: { name: "Quenya", info: "Hochelbisch, die alte Sprache der Noldor", modus: "q" },
+  s: { name: "Sindarin", info: "Grauelbisch, die Alltagssprache der Elben in Mittelerde", modus: "s" },
+  k: { name: "Khuzdul", info: "Die geheime Sprache der Zwerge – nur rund 60 Wörter bekannt", modus: "q" },
+  b: { name: "Schwarze Sprache", info: "Saurons Sprache und Ork-Wörter – nur wenige Dutzend Wörter bekannt", modus: "q" },
+  a: { name: "Adûnaisch", info: "Die Sprache von Númenor – nur Bruchstücke bekannt", modus: "q" },
+  r: { name: "Rohirrisch", info: "Tolkien gab Rohan altenglische Wörter; echt rohirrisch sind nur wenige", modus: "q" },
+  w: { name: "Westron", info: "Die Gemeinsprache – Tolkien «übersetzte» sie ins Englische, echte Wörter sind selten", modus: "q" }
+};
+const TOLKIEN_SPR = ["q", "s", "k", "b", "a", "r", "w"];
+
+const WB_ROH = `
+s|mellon|Freund|friend|1
+s|mellyn|Freunde|friends|1
+s|edhel|Elb|elf|1
+s|elleth|Elbin|elf-woman|1
+s|ellon|Elb (Mann)|elf-man|1
+s|edhellen|elbisch|elvish|1
+s|adan|Mensch|man/human|1
+s|edain|Menschen|men|1
+s|naug|Zwerg|dwarf|1
+s|perian|Halbling/Hobbit|halfling/hobbit|1
+s|periannath|Halblinge/Hobbits|halflings/hobbits|1
+s|orch|Ork|orc|1
+s|yrch|Orks|orcs|1
+s|glamhoth|Orkhorde/Lärmhorde|orc-horde/din-horde|1
+s|aran|König|king|1
+s|bereth|Königin|queen|1
+s|hîr|Herr|lord|1
+s|hiril|Herrin|lady|1
+s|ada|Vater/Papa|father/dad|1
+s|naneth|Mutter|mother|1
+s|ion|Sohn|son|1
+s|iell|Tochter|daughter|1
+s|tôr|Bruder|brother|1
+s|thêl|Schwester|sister|1
+s|hên|Kind|child|1
+s|meleth|Liebe|love|1
+s|melethron|Geliebter|lover (man)|1
+s|melethril|Geliebte|lover (woman)|1
+s|gil|Stern/Funke|star/spark|1
+s|el|Stern|star|1
+s|elen|Stern|star|1
+s|anor|Sonne|sun|1
+s|ithil|Mond|moon|1
+s|menel|Himmel|heaven/sky|1
+s|galad|Licht/Glanz|light/radiance|1
+s|calad|Licht|light|1
+s|fuin|Dunkelheit/Finsternis|darkness/gloom|1
+s|dû|Nacht/Dämmerung|night/dusk|1
+s|morn|schwarz/dunkel|black/dark|1
+s|gwath|Schatten|shadow|1
+s|aur|Tag/Morgen|day/morning|1
+s|naur|Feuer|fire|1
+s|nen|Wasser|water|1
+s|gaear|Meer/See|sea|1
+s|aear|Meer|sea|1
+s|sîr|Fluss|river|1
+s|duin|Fluss/Strom|river|1
+s|lond|Hafen|haven/harbour|1
+s|falas|Küste/Strand|coast/beach|1
+s|amon|Hügel/Berg|hill|1
+s|orod|Berg|mountain|1
+s|ered|Berge/Gebirge|mountains|1
+s|emyn|Hügel (Mehrzahl)|hills|1
+s|dol|Kopf/Kuppe|head/hill|1
+s|tol|Insel|isle/island|1
+s|nan|Tal|valley|1
+s|imlad|Tal (tief)/Schlucht|deep valley/glen|1
+s|eryn|Wald|wood/forest|1
+s|taur|Wald (gross)|forest|1
+s|galadh|Baum|tree|1
+s|orn|Baum|tree|1
+s|lass|Blatt|leaf|1
+s|loth|Blume/Blüte|flower/blossom|1
+s|gond|Stein|stone|1
+s|sarn|Stein|stone|1
+s|ost|Festung/Stadt|fortress/city|1
+s|minas|Turm|tower|1
+s|barad|Turm|tower|1
+s|annon|Tor|gate/door|1
+s|ennyn|Tore/Türen|gates/doors|1
+s|ennor|Mittelerde|Middle-earth|1
+s|bar|Heim/Zuhause|home|1
+s|tîr|Blick/Ausblick|view/watch|1
+s|nim|weiss|white|1
+s|glos|schneeweiss|snow-white|1
+s|mith|grau|grey|1
+s|luin|blau|blue|1
+s|caran|rot|red|1
+s|calen|grün|green|1
+s|malen|gelb|yellow|1
+s|baran|braun|brown|1
+s|celeb|Silber|silver|1
+s|mallen|golden|golden|1
+s|mîr|Juwel/Edelstein|jewel|1
+s|megil|Schwert|sword|1
+s|crist|Schwert/Hackmesser|sword/cleaver|1
+s|sigil|Dolch|dagger|1
+s|cû|Bogen|bow|1
+s|pilin|Pfeil|arrow|1
+s|thand|Schild|shield|1
+s|ech|Speer|spear|1
+s|roch|Pferd|horse|1
+s|rochir|Reiter/Ritter|rider/knight|1
+s|draug|Wolf|wolf|1
+s|lhûg|Drache|dragon|1
+s|amlug|Drache|dragon|1
+s|thoron|Adler|eagle|1
+s|alph|Schwan|swan|1
+s|aew|Vogel|bird|1
+s|gurth|Tod|death|1
+s|coth|Feind|enemy|1
+s|estel|Hoffnung/Vertrauen|hope/trust|1
+s|amdir|Hoffnung|hope|1
+s|aglar|Ruhm/Glanz|glory|1
+s|gwaew|Wind|wind|1
+s|ross|Regen|rain|1
+s|hith|Nebel|mist|1
+s|rhîw|Winter|winter|1
+s|laer|Sommer|summer|1
+s|ethuil|Frühling|spring|1
+s|iavas|Herbst|autumn|1
+s|nîr|Träne|tear|1
+s|lîn|Lied/Gesang|song|~
+s|glîr|Lied/Gedicht|song/poem|1
+s|lam|Sprache/Zunge|tongue/language|1
+s|ped|sprechen|speak|1
+s|pedo|sprich|speak!|1
+s|minno|tritt ein/tretet ein|enter!|1
+s|tolo|komm|come!|1
+s|noro|lauf/renn|run!|1
+s|edro|öffne/öffne dich|open!|1
+s|daro|halt/stopp|stop!/halt!|1
+s|tiro|sieh/schau|look!/watch!|1
+s|lasto|hör zu|listen!|1
+s|avo|nicht (Befehl)|do not|1
+s|drego|flieh|flee!|1
+s|lacho|flamme|flame!|1
+s|a|und/oh|and/O|1
+s|ah|und|and|1
+s|na|zu/nach/bei|to/at|1
+s|o|von/aus|from/of|1
+s|i|der/die/das|the|1
+s|in|die (Mehrzahl)|the (plural)|1
+s|an|für/zu|for/to|1
+s|ammen|für uns/uns|for us/us|1
+s|im|ich|I|1
+s|le|dich/dir/Sie|you/thee|1
+s|ni|ich (bin)|I (am)|~
+s|mae|gut/wohl|well/good|1
+s|govannen|getroffen|met|1
+s|hannon|ich danke|I thank|1
+s|aníron|ich wünsche/ich will|I desire/I want|1
+s|lim|schnell|swift|1
+s|tîn|Glanz/Funkeln|sparkle|1
+s|mîn|eins|one|1
+s|tâd|zwei|two|1
+s|nêl|drei|three|1
+s|canad|vier|four|1
+s|leben|fünf|five|1
+s|eneg|sechs|six|1
+s|odog|sieben|seven|1
+s|toloth|acht|eight|1
+s|neder|neun|nine|1
+s|pae|zehn|ten|1
+q|elen|Stern|star|1
+q|eleni|Sterne|stars|1
+q|elda|Elb|elf|1
+q|eldar|Elben|elves|1
+q|quendi|Elben (alle)/Sprechende|elves/speakers|1
+q|atan|Mensch|man/human|1
+q|atani|Menschen|men|1
+q|nauco|Zwerg|dwarf|1
+q|orco|Ork|orc|1
+q|lóco|Drache|dragon|1
+q|aran|König|king|1
+q|tári|Königin|queen|1
+q|heru|Herr|lord|1
+q|heri|Herrin|lady|1
+q|atar|Vater|father|1
+q|amil|Mutter|mother|1
+q|yondo|Sohn|son|1
+q|yeldë|Tochter|daughter|1
+q|háno|Bruder|brother|1
+q|nésa|Schwester|sister|1
+q|hína|Kind|child|1
+q|nér|Mann|man|1
+q|nís|Frau|woman|1
+q|meldo|Freund|friend|1
+q|melda|lieb/geliebt|beloved/dear|1
+q|nildo|Freund|friend|1
+q|melmë|Liebe|love|1
+q|mela|lieben|love|1
+q|anar|Sonne|sun|1
+q|isil|Mond|moon|1
+q|menel|Himmel|heaven/sky|1
+q|ilmen|Sternenraum|starry region|1
+q|ëa|Welt/Schöpfung/es ist|world/creation/it is|1
+q|ambar|Welt/Erde|world/earth|1
+q|arda|Reich/Welt|realm/world|1
+q|nórë|Land/Volk|land/people|1
+q|endor|Mittelerde|Middle-earth|1
+q|endorenna|nach Mittelerde|to Middle-earth|1
+q|ear|Meer|sea|1
+q|eärello|vom Meer|from the sea|1
+q|nén|Wasser|water|1
+q|sírë|Fluss|river|1
+q|ondo|Stein|stone|1
+q|oron|Berg|mountain|1
+q|taurë|Wald|forest|1
+q|nandë|Tal|valley|1
+q|alda|Baum|tree|1
+q|lassë|Blatt|leaf|1
+q|lassi|Blätter|leaves|1
+q|lótë|Blume|flower|1
+q|coa|Haus|house|1
+q|osto|Stadt/Festung|city/fortress|1
+q|mindon|Turm|tower|1
+q|ando|Tor|gate|1
+q|tië|Pfad/Weg|path/way|1
+q|tielyanna|auf deinen Weg|upon your path|1
+q|aurë|Tag/Sonnenlicht|day/sunlight|1
+q|lómë|Nacht/Dämmerung|night/dusk|1
+q|lúmë|Stunde/Zeit|hour/time|1
+q|lúmenn|auf die Stunde|upon the hour|1
+q|ilma|Sternenlicht|starlight|1
+q|calima|leuchtend|bright|1
+q|ancalima|am hellsten|brightest|1
+q|nár|Feuer|fire|1
+q|súrë|Wind|wind|1
+q|súrinen|im Wind|in the wind|1
+q|vista|Luft|air|1
+q|laurë|Gold (Licht)|gold (light)|1
+q|laurië|golden/wie Gold|golden/like gold|1
+q|telpë|Silber|silver|1
+q|ninquë|weiss|white|1
+q|morë|schwarz/dunkel|black/dark|1
+q|carnë|rot|red|1
+q|luinë|blau|blue|1
+q|laica|grün|green|1
+q|malina|gelb|yellow|1
+q|varnë|braun|brown|1
+q|sindë|grau|grey|1
+q|mára|gut|good|1
+q|úmëa|böse|evil|1
+q|vanya|schön|fair/beautiful|1
+q|vanima|schön|beautiful|1
+q|alta|gross|great|1
+q|pitya|klein|small|1
+q|anda|lang|long|1
+q|cala|Licht|light|1
+q|huinë|Schatten/Dunkel|shadow/gloom|1
+q|estel|Hoffnung|hope|1
+q|tuo|Kraft|strength|1
+q|namárië|leb wohl|farewell|1
+q|aiya|sei gegrüsst/heil|hail|1
+q|nai|möge/es sei|may it be|1
+q|ar|und|and|1
+q|i|der/die/das|the|1
+q|ve|wie|like/as|1
+q|sí|jetzt/nun|now|1
+q|ni|ich|I|1
+q|elyë|du|you|1
+q|nyë|ich|I|~
+q|me|wir/uns|we/us|1
+q|lantar|fallen|fall|1
+q|lanta|fallen|fall|1
+q|síla|scheint/leuchtet|shines|1
+q|sílë|scheinen/leuchten|shine|1
+q|tulë|kommen|come|1
+q|utúlien|ich bin gekommen|I am come|1
+q|utúlië|ist gekommen|has come|1
+q|auta|vergeht/geht vorüber|passes/goes away|1
+q|maruvan|ich werde bleiben|I will abide|1
+q|hiruvalyë|du wirst finden|thou shalt find|1
+q|caluva|wird scheinen|will shine|1
+q|cenë|sehen|see|1
+q|hlarë|hören|hear|1
+q|quetë|sprechen|speak|1
+q|ista|wissen|know|1
+q|harya|haben/besitzen|possess|1
+q|vanta|gehen/wandern|walk|1
+q|lelya|gehen/reisen|go/travel|1
+q|hantalë|Dank|thanks|~
+q|minë|eins|one|1
+q|atta|zwei|two|1
+q|neldë|drei|three|1
+q|canta|vier|four|1
+q|lempë|fünf|five|1
+q|enquë|sechs|six|1
+q|otso|sieben|seven|1
+q|toldo|acht|eight|1
+q|nertë|neun|nine|1
+q|quain|zehn|ten|1
+q|rómen|Osten|east|1
+q|númen|Westen|west|1
+q|hyarmen|Süden|south|1
+q|formen|Norden|north|1
+k|khuzd|Zwerg|dwarf|1
+k|khazâd|Zwerge|dwarves|1
+k|baruk|Äxte|axes|1
+k|ai|auf/über|upon|1
+k|mênu|euch|you|1
+k|dûm|Hallen/Binge|halls/delvings|1
+k|kheled|Glas|glass|1
+k|zâram|See/Teich|lake/pool|1
+k|kibil|Silber|silver|1
+k|nâla|Flussbett/Bach|river-bed/stream|1
+k|zirak|Spitze/Gipfel|peak|1
+k|zigil|Silber|silver|1
+k|bund|Kopf|head|1
+k|bundu|Kopf (von)|head (of)|1
+k|gabil|gross|great|1
+k|gathol|Festung|fortress|1
+k|uzbad|Herr|lord|1
+k|mazarbul|Aufzeichnungen/Chronik|records|1
+k|tharkûn|Stabmann (Gandalf)|staff-man (Gandalf)|1
+k|felak|Stein bearbeiten|to cut stone|1
+k|gamil|alt|old|1
+k|mahal|Aulë (Schöpfer der Zwerge)|Aulë|1
+k|sigin|lang|long|1
+k|tarâg|Bart|beard|~
+k|inbar|Hörner|horns|1
+k|baraz|rot|red|1
+k|ganad|Ebene/Tal|plain/valley|~
+k|khazad-dûm|Zwergenbinge (Moria)|Dwarrowdelf (Moria)|1
+b|ash|eins/ein|one|1
+b|nazg|Ring|ring|1
+b|durbatulûk|um sie alle zu knechten|to rule them all|1
+b|gimbatul|um sie zu finden|to find them|1
+b|thrakatulûk|um sie alle zu bringen|to bring them all|1
+b|agh|und|and|1
+b|burzum|Dunkelheit|darkness|1
+b|ishi|in|in|1
+b|krimpatul|um sie zu binden|to bind them|1
+b|gûl|Geist/Gespenst|wraith/spirit|1
+b|nazgûl|Ringgeister|ringwraiths|1
+b|lug|Turm|tower|1
+b|búrz|dunkel|dark|1
+b|lugbúrz|Barad-dûr (Dunkler Turm)|Barad-dûr|1
+b|uruk|Ork (gross)|orc (great)|1
+b|olog|Troll|troll|1
+b|snaga|Sklave|slave|1
+b|ghâsh|Feuer|fire|1
+b|sharkû|alter Mann|old man|1
+b|tark|Mensch aus Gondor|man of Gondor|1
+b|glob|Narr|fool|1
+b|skai|(Ausdruck der Verachtung)|(expression of contempt)|1
+b|búbhosh|gross|great|1
+b|pushdug|Dreck|filth|1
+b|bagronk|Kloake/Misthaufen|cesspool|1
+a|adûn|Westen|west|1
+a|adûnakhôr|Herr des Westens|lord of the west|1
+a|anadûnê|Westernis (Númenor)|Westernesse (Númenor)|1
+a|zigûr|Zauberer (Sauron)|wizard (Sauron)|1
+a|azra|Meer|sea|1
+a|bâr|Herr|lord|1
+a|nimir|Elben|elves|1
+a|avalôiyar|Valar|Valar|1
+a|akallabêth|die Gefallene|the downfallen|1
+a|attû|Vater|father|1
+a|êphal|fern|far|1
+a|zâir|Sehnsucht|longing|1
+a|agannâlo|Todesschatten|death-shadow|1
+a|minul|Himmel|heaven|1
+a|azûl|Osten|east|1
+r|westu|sei|be|1
+r|hál|heil/gesund|hale/whole|1
+r|ferthu|lebe/sei|live/be|1
+r|éored|Reiterschar|troop of riders|1
+r|meduseld|Methalle|mead-hall|1
+r|edoras|Höfe|courts|1
+r|holbytla|Höhlenbauer (Hobbit)|hole-builder (hobbit)|1
+r|dwimmerlaik|Zauberwerk/Spukgestalt|work of necromancy|1
+r|kûd-dûkan|Höhlenbewohner (echtes Rohirrisch)|hole-dweller|1
+r|théoden|König/Volksherr|king/lord of the people|1
+r|éo|Pferd|horse|1
+r|mearas|edle Pferde|noble horses|1
+r|dunharg|Dunharg|Dunharrow|1
+w|kuduk|Hobbit|hobbit|1
+w|banazîr|Samweis|Samwise|1
+w|ranugad|Hamfast|Hamfast|1
+w|maura|Frodo (weise)|Frodo (wise)|1
+w|labingi|Beutlin|Baggins|1
+w|zilib|Bilbo|Bilbo|~
+w|kast|Meriadoc|Meriadoc|1
+w|razar|Peregrin|Peregrin|1
+w|tûk|Tuk|Took|1
+`;
+const WB = WB_ROH.trim().split("\n").map(z => { const [s, w, de, en, ok] = z.split("|"); return { s, w, de: de.split("/"), en: en.split("/"), ok: ok === "1" }; });
+
+// Bekannte Sätze (alle von Tolkien belegt, ausser mit ~)
+const SAETZE = [
+  { s: "s", t: "Mae govannen", de: "Gut getroffen! / Willkommen!", en: "Well met!" },
+  { s: "s", t: "Le hannon", de: "Ich danke dir", en: "I thank you" },
+  { s: "s", t: "Pedo mellon a minno", de: "Sprich «Freund» und tritt ein", en: "Speak, friend, and enter" },
+  { s: "s", t: "Ennyn Durin Aran Moria", de: "Die Türen Durins, des Königs von Moria", en: "The Doors of Durin, Lord of Moria" },
+  { s: "s", t: "Im Narvi hain echant", de: "Ich, Narvi, machte sie", en: "I, Narvi, made them" },
+  { s: "s", t: "Annon edhellen, edro hi ammen", de: "Elbentor, öffne dich nun für uns", en: "Elvish gate, open now for us" },
+  { s: "s", t: "A Elbereth Gilthoniel", de: "O Elbereth, Sternentzünderin", en: "O Elbereth Star-kindler" },
+  { s: "s", t: "Ai na vedui Dúnadan! Mae govannen", de: "Endlich, Dúnadan! Willkommen!", en: "At last, Dúnadan! Well met!" },
+  { s: "s", t: "Noro lim, Asfaloth", de: "Lauf schnell, Asfaloth", en: "Run swift, Asfaloth" },
+  { s: "s", t: "Naur an edraith ammen", de: "Feuer zu unserer Rettung", en: "Fire for our saving" },
+  { s: "s", t: "Gurth an glamhoth", de: "Tod den Orks!", en: "Death to the din-horde!" },
+  { s: "s", t: "Lacho calad! Drego morn", de: "Flamme, Licht! Flieh, Nacht!", en: "Flame light! Flee night!" },
+  { s: "q", t: "Elen síla lúmenn' omentielvo", de: "Ein Stern scheint auf die Stunde unserer Begegnung", en: "A star shines on the hour of our meeting" },
+  { s: "q", t: "Namárië", de: "Lebe wohl", en: "Farewell" },
+  { s: "q", t: "Nai hiruvalyë Valimar", de: "Mögest du Valimar finden", en: "Maybe thou shalt find Valimar" },
+  { s: "q", t: "Aiya Eärendil elenion ancalima", de: "Heil Eärendil, hellster der Sterne", en: "Hail Eärendil, brightest of stars" },
+  { s: "q", t: "Ai! laurië lantar lassi súrinen", de: "Ach! Wie Gold fallen die Blätter im Wind", en: "Ah! like gold fall the leaves in the wind" },
+  { s: "q", t: "Anar caluva tielyanna", de: "Die Sonne wird auf deinen Weg scheinen", en: "The sun shall shine upon your path" },
+  { s: "q", t: "Utúlie'n aurë", de: "Der Tag ist gekommen", en: "The day has come" },
+  { s: "q", t: "Auta i lómë", de: "Die Nacht vergeht", en: "The night is passing" },
+  { s: "q", t: "Et Eärello Endorenna utúlien", de: "Aus dem Grossen Meer bin ich nach Mittelerde gekommen", en: "Out of the Great Sea to Middle-earth I am come" },
+  { s: "q", t: "Sinomë maruvan ar Hildinyar tenn' Ambar-metta", de: "Hier will ich bleiben mit meinen Erben bis ans Ende der Welt", en: "In this place will I abide, and my heirs, unto the ending of the world" },
+  { s: "k", t: "Baruk Khazâd! Khazâd ai-mênu", de: "Äxte der Zwerge! Die Zwerge über euch!", en: "Axes of the Dwarves! The Dwarves are upon you!" },
+  { s: "b", t: "Ash nazg durbatulûk, ash nazg gimbatul, ash nazg thrakatulûk, agh burzum-ishi krimpatul", de: "Ein Ring, sie zu knechten, sie alle zu finden, ins Dunkel zu treiben und ewig zu binden", en: "One Ring to rule them all, One Ring to find them, One Ring to bring them all and in the darkness bind them" },
+  { s: "r", t: "Westu Théoden hál", de: "Heil dir, Théoden", en: "Be thou well, Théoden" },
+  { s: "r", t: "Ferthu Théoden hál", de: "Lebe hoch, Théoden", en: "Live long, Théoden" }
+];
+
+// ---------- Hilfen ----------
+const normWort = (w) => w.toLowerCase().normalize("NFC").replace(/[.,!?;:«»"()]/g, "").trim();
+const ohneAkzent = (w) => w.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ä/g, "a");
+// Einfache Grundform fürs Deutsche/Englische (Endungen weglassen)
+function grundformen(w) {
+  const f = new Set([w]);
+  [["en", ""], ["e", ""], ["n", ""], ["s", ""], ["es", ""], ["er", ""], ["st", ""], ["t", ""]].forEach(([e, r]) => { if (w.length > e.length + 2 && w.endsWith(e)) f.add(w.slice(0, -e.length) + r); });
+  return [...f];
+}
+function sucheWort(wort, von, nach) {
+  const w = normWort(wort); if (!w) return null;
+  if (TOLKIEN_SPR.includes(von)) {
+    const t = WB.find(e => e.s === von && (e.w === w || ohneAkzent(e.w) === ohneAkzent(w)));
+    return t ? { aus: t, text: (nach === "en" ? t.en : t.de)[0] } : null;
+  }
+  // von Deutsch/Englisch in eine Tolkien-Sprache
+  const feld = von === "en" ? "en" : "de";
+  for (const g of grundformen(w)) {
+    const t = WB.find(e => e.s === nach && e[feld].some(b => normWort(b.replace(/\s*\(.*\)/, "")) === g));
+    if (t) return { aus: t, text: t.w };
+  }
+  for (const g of grundformen(w)) {
+    const t = WB.find(e => e.s === nach && e[feld].some(b => normWort(b).split(" ").includes(g)));
+    if (t) return { aus: t, text: t.w };
+  }
+  return null;
+}
+function uebersetze(text, von, nach) {
+  const roh = text.trim(); if (!roh) return { ergebnis: "", teile: [] };
+  // 1. Ganzer Satz bekannt?
+  const satzNorm = (t) => ohneAkzent(normWort(t.replace(/[-']/g, " "))).replace(/\s+/g, " ");
+  const st = satzNorm(roh);
+  const satz = SAETZE.find(x => TOLKIEN_SPR.includes(von)
+    ? x.s === von && satzNorm(x.t) === st
+    : x.s === nach && [x[von === "en" ? "en" : "de"]].flat().some(v => v.split(" / ").some(u => satzNorm(u) === st)));
+  if (satz) return { satz, ergebnis: TOLKIEN_SPR.includes(von) ? satz[nach === "en" ? "en" : "de"] : satz.t, teile: [] };
+  // 2. Wort für Wort (zuerst Wortgruppen wie «tritt ein» versuchen)
+  const roheTeile = roh.split(/(\s+|[.,!?;:])/).filter(x => x && x.trim());
+  const teile = [];
+  for (let i = 0; i < roheTeile.length; i++) {
+    const w = roheTeile[i];
+    if (/^[.,!?;:]$/.test(w)) { teile.push({ satzz: w }); continue; }
+    let gefunden = null;
+    if (!TOLKIEN_SPR.includes(von)) for (const n of [3, 2]) {
+      const gruppe = roheTeile.slice(i, i + n); if (gruppe.length < n || gruppe.some(x => /^[.,!?;:]$/.test(x))) continue;
+      const g = normWort(gruppe.join(" ")); const feld = von === "en" ? "en" : "de";
+      const t = WB.find(e => e.s === nach && e[feld].some(b => normWort(b.replace(/\s*\(.*\)/, "")) === g));
+      if (t) { gefunden = { w: gruppe.join(" "), treffer: { aus: t, text: t.w } }; i += n - 1; break; }
+    }
+    teile.push(gefunden || { w, treffer: sucheWort(w, von, nach) });
+  }
+  const ergebnis = teile.map(t => t.satzz || (t.treffer ? t.treffer.text : "‹" + t.w + "›")).join(" ").replace(/ ([.,!?;:])/g, "$1");
+  return { ergebnis, teile };
+}
+
+// ---------- Tengwar (Schrift: Alcarin Tengwar, Zeichen im CSUR-Bereich U+E000) ----------
+const TW = { t: 0xE000, p: 0xE001, tsch: 0xE002, k: 0xE003, d: 0xE004, b: 0xE005, dsch: 0xE006, g: 0xE007, th: 0xE008, f: 0xE009, sch: 0xE00A, ch: 0xE00B, dh: 0xE00C, v: 0xE00D,
+  n: 0xE010, m: 0xE011, ng: 0xE012, rk: 0xE014, w: 0xE015, rv: 0xE018, l: 0xE01A, ll: 0xE01B, s: 0xE01C, sn: 0xE01D, z: 0xE01E, h: 0xE020, j: 0xE022, kurz: 0xE02E, lang: 0xE02C };
+const TEHTA = { a: 0xE040, e: 0xE046, i: 0xE044, o: 0xE04A, u: 0xE04C };
+const DOPPEL = 0xE051, NASAL = 0xE050;
+const chr = (c) => String.fromCodePoint(c);
+// Text in Laute zerlegen
+function laute(wort) {
+  let w = wort.toLowerCase().normalize("NFC")
+    .replace(/ä/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss")
+    .replace(/[ëè]/g, "e").replace(/[ïì]/g, "i").replace(/c(?![h])/g, "k").replace(/qu/g, "kw").replace(/x/g, "ks").replace(/y/g, "i");
+  const out = [];
+  const mehr = ["tsch", "sch", "dsch", "th", "dh", "ch", "ng", "ph", "ll", "ss"];
+  for (let i = 0; i < w.length;) {
+    const m = mehr.find(x => w.startsWith(x, i));
+    if (m) { out.push(m === "ph" ? "f" : m === "ss" ? "z" : m); i += m.length; continue; }
+    out.push(w[i]); i++;
+  }
+  return out;
+}
+const VOK = /^[aeiouáéíóúâêîôû]$/;
+const kurzVokal = (v) => ({ á: "a", é: "e", í: "i", ó: "o", ú: "u", â: "a", ê: "e", î: "i", ô: "o", û: "u" }[v] || v);
+const istLang = (v) => /[áéíóúâêîôû]/.test(v);
+function tengwarWort(wort, modus) {
+  const L = laute(wort); let erg = "";
+  const kons = (x, nachher) => {
+    if (x === "r") return chr(nachher && VOK.test(nachher) ? TW.rv : TW.rk);
+    if (TW[x] !== undefined) return chr(TW[x]);
+    if (x === "c") return chr(TW.k);
+    return null;
+  };
+  const vokalZeichen = (v) => istLang(v) ? chr(TW.lang) + chr(TEHTA[kurzVokal(v)]) : null;
+  if (modus === "s") {
+    // Sindarin-Modus: Vokal steht über dem FOLGENDEN Konsonanten
+    for (let i = 0; i < L.length; i++) {
+      const x = L[i];
+      if (VOK.test(x)) {
+        const n = L[i + 1];
+        if (!istLang(x) && n && !VOK.test(n) && kons(n, L[i + 2])) { erg += kons(n, L[i + 2]) + chr(TEHTA[x]); i++; if (L[i + 1] === n) { erg += chr(DOPPEL); i++; } }
+        else erg += vokalZeichen(x) || chr(TW.kurz) + chr(TEHTA[kurzVokal(x)]);
+      } else { const k = kons(x, L[i + 1]); if (k) { erg += k; if (L[i + 1] === x) { erg += chr(DOPPEL); i++; } } else erg += x; }
+    }
+    return erg;
+  }
+  // Quenya-/Allgemein-Modus: Vokal steht über dem VORHERGEHENDEN Konsonanten
+  let letzterKons = false;
+  for (let i = 0; i < L.length; i++) {
+    const x = L[i];
+    if (VOK.test(x)) {
+      if (letzterKons && !istLang(x)) {
+        // s mit Vokal darüber: gespiegeltes Silme verwenden
+        if (erg.endsWith(chr(TW.s))) erg = erg.slice(0, -1) + chr(TW.sn);
+        erg += chr(TEHTA[x]);
+      } else erg += vokalZeichen(x) || chr(TW.kurz) + chr(TEHTA[kurzVokal(x)]);
+      letzterKons = false;
+    } else {
+      // n/m vor Konsonant: Nasalstrich über dem nächsten Zeichen
+      if ((x === "n" || x === "m") && L[i + 1] && !VOK.test(L[i + 1]) && ["t", "p", "k", "d", "b", "g"].includes(L[i + 1])) {
+        erg += kons(L[i + 1], L[i + 2]) + chr(NASAL); i++; letzterKons = true; continue;
+      }
+      const k = kons(x, L[i + 1]);
+      if (k) { erg += k; if (L[i + 1] === x) { erg += chr(DOPPEL); i++; } letzterKons = true; } else { erg += x; letzterKons = false; }
+    }
+  }
+  return erg;
+}
+const tengwar = (text, modus) => text.split(/(\s+|[.,!?;:«»"'-])/).map(t => /^\s+$/.test(t) || !t ? t : /^[.,!?;:«»"'-]$/.test(t) ? t.replace(/[,;:]/g, "⁘").replace(/[.!?]/g, " ⁘⁘") : tengwarWort(t, modus)).join("");
+
+// Rückweg: Tengwar-Zeichen → lateinische Buchstaben
+const TW_RUECK = Object.fromEntries(Object.entries(TW).map(([k, v]) => [v, { rk: "r", rv: "r", sn: "s", z: "ss", kurz: "", lang: "" }[k] ?? k]));
+const TEHTA_RUECK = Object.fromEntries(Object.entries(TEHTA).map(([k, v]) => [v, k]));
+function tengwarLesen(text, modus) {
+  const cs = [...text].map(c => c.codePointAt(0)); let erg = "";
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i];
+    if (TW_RUECK[c] !== undefined) {
+      let b = TW_RUECK[c]; let vok = "";
+      const lang = c === TW.lang;
+      while (i + 1 < cs.length && (TEHTA_RUECK[cs[i + 1]] || cs[i + 1] === DOPPEL || cs[i + 1] === NASAL)) {
+        const n = cs[++i];
+        if (TEHTA_RUECK[n]) vok = TEHTA_RUECK[n] + (lang ? TEHTA_RUECK[n] : "");
+        else if (n === DOPPEL) b = b + b; else if (n === NASAL) b = (/[pb]/.test(b) ? "m" : "n") + b;
+      }
+      erg += modus === "s" ? vok + b : b + vok;
+    } else if (TEHTA_RUECK[c]) erg += TEHTA_RUECK[c];
+    else erg += c === 0x2058 ? "," : String.fromCodePoint(c);
+  }
+  return erg.replace(/⁘⁘/g, ".").replace(/⁘/g, ",");
+}
+
+// ---------- Zwergen-Runen wie in «Der Hobbit» (altenglische Runen, Unicode) ----------
+const RUNEN = { th: "ᚦ", ng: "ᛝ", ea: "ᛠ", st: "ᛥ", ee: "ᛇ", oo: "ᛟ", a: "ᚪ", b: "ᛒ", c: "ᚳ", d: "ᛞ", e: "ᛖ", f: "ᚠ", g: "ᚷ", h: "ᚻ", i: "ᛁ", j: "ᛄ", k: "ᚳ", l: "ᛚ", m: "ᛗ", n: "ᚾ", o: "ᚩ", p: "ᛈ", q: "ᚳᚹ", r: "ᚱ", s: "ᛋ", t: "ᛏ", u: "ᚢ", v: "ᚠ", w: "ᚹ", x: "ᛉ", y: "ᚣ", z: "ᛋ" };
+function runen(text) {
+  const w = ohneAkzent(text.toLowerCase()).replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+  let erg = "";
+  for (let i = 0; i < w.length;) {
+    const zw = w.slice(i, i + 2);
+    if (["th", "ng", "ea", "st", "ee", "oo"].includes(zw)) { erg += RUNEN[zw]; i += 2; continue; }
+    const c = w[i]; erg += RUNEN[c] ?? (c === " " ? "᛫" : c); i++;
+  }
+  return erg;
+}
+const RUNEN_RUECK = Object.fromEntries(Object.entries(RUNEN).filter(([k]) => !["c", "v", "z", "q"].includes(k)).map(([k, v]) => [v, k]));
+const runenLesen = (t) => [...t].map(c => RUNEN_RUECK[c] ?? (c === "᛫" ? " " : c)).join("");
+
+// ---------- Aussprache (Lautschrift für Deutschsprachige) ----------
+const DIPH = ["ai", "au", "ae", "ei", "oi", "ui", "oe", "eu", "iu"];
+function silben(wort) {
+  const w = wort.toLowerCase().normalize("NFC");
+  const teile = []; let i = 0;
+  // in Vokalgruppen und Konsonantengruppen zerlegen
+  while (i < w.length) {
+    let j = i; const v = /[aeiouyáéíóúâêîôûëïäöü]/.test(w[i]);
+    if (v) { j = i + 1; if (DIPH.includes(ohneAkzent(w.slice(i, i + 2)))) j = i + 2; }
+    else while (j < w.length && !/[aeiouyáéíóúâêîôûëïäöü]/.test(w[j])) j++;
+    teile.push({ t: w.slice(i, j), v }); i = j;
+  }
+  // Silben bilden: Konsonanten zwischen Vokalen – letzter geht zur nächsten Silbe
+  const sil = []; let akt = "";
+  teile.forEach((p, n) => {
+    if (!p.v) {
+      if (!sil.length && !akt) { akt = p.t; return; }
+      if (n === teile.length - 1) { akt += p.t; return; }
+      const mehrfach = ["th", "dh", "ch", "ph", "qu", "hw", "ng", "kh", "gh", "sh"];
+      let wahr = p.t.length > 1 ? (mehrfach.includes(p.t.slice(-2)) ? 2 : 1) : 1;
+      if (p.t.length === wahr) { sil.push(akt); akt = p.t; } else { sil.push(akt + p.t.slice(0, p.t.length - wahr)); akt = p.t.slice(-wahr); }
+    } else {
+      // zwei Vokale hintereinander (kein Doppellaut): neue Silbe beginnen
+      if (/[aeiouyáéíóúâêîôûëïäöü]/.test(akt)) { sil.push(akt); akt = ""; }
+      akt += p.t;
+    }
+  });
+  if (akt) sil.push(akt);
+  return sil.filter(Boolean);
+}
+function betonung(sil) {
+  if (sil.length < 2) return 0;
+  const lang = (s) => /[áéíóúâêîôû]/.test(s) || DIPH.some(d => ohneAkzent(s).includes(d));
+  // Silbe mit ^ (Khuzdul, Adûnaisch) trägt oft den Ton
+  const dach = sil.findIndex(s => /[âêîôû]/.test(s)); if (dach >= 0 && sil.length > 2) return dach;
+  if (sil.length === 2) return 0;
+  const vor = sil[sil.length - 2];
+  // Vorletzte Silbe betont, wenn lang oder auf zwei Konsonanten endend (Tolkiens Regel)
+  const naechste = sil[sil.length - 1];
+  if (lang(vor) || (!/[aeiouyáéíóúâêîôûë]$/.test(vor))) return sil.length - 2;
+  return sil.length - 3;
+}
+function lautSilbe(s, spr) {
+  let t = s.normalize("NFC");
+  t = t.replace(/ë/g, "e").replace(/c/g, "k").replace(/qu/g, "kw").replace(/hw/g, "chw");
+  if (spr === "s" || spr === "q") t = t.replace(/y/g, "ü").replace(/(?<![dt])h(?=[^aeiouáéíóú]|$)/g, "ch");
+  t = t.replace(/á|â/g, "aa").replace(/é|ê/g, "ee").replace(/í|î/g, "ii").replace(/ó|ô/g, "oo").replace(/ú|û/g, "uu");
+  t = t.replace(/ä/g, "a").replace(/ae/g, "ai").replace(/sh/g, "sch").replace(/([aeiouü])s(?=[aeiouü])/g, "$1ss").replace(/v/g, "w");
+  return t;
+}
+function aussprache(text, spr) {
+  return text.split(/(\s+|[.,!?;:'-])/).filter(x => x && !/^\s+$/.test(x)).map(w => {
+    if (/^[.,!?;:'-]$/.test(w)) return w;
+    // Im Quenya ist y ein Mitlaut (wie deutsches j), im Sindarin ein Vokal (ü)
+    const sil = silben(spr === "s" ? w : w.replace(/y/g, "j")); const b = betonung(sil);
+    return sil.map((s, i) => { const l = lautSilbe(s, spr); return i === b && sil.length > 1 ? l.toUpperCase() : l; }).join("-");
+  }).join(" ").replace(/ ([.,!?;:])/g, "$1").replace(/ - /g, " · ").replace(/ ' /g, "' ");
+}
+const LAUTHINWEISE = [
+  ["th", "wie englisch «think»"], ["dh", "wie englisch «this»"], ["ch", "wie in «Bach», nie wie in «ich»"],
+  ["c", "immer wie k"], ["s", "immer scharf, nie wie in «Sonne»"], ["r", "gerollt, mit der Zungenspitze"],
+  ["y", "(Sindarin) wie ü"], ["ë", "Punkte zeigen nur: e wird gesprochen (Namárië = na-MAA-ri-e)"],
+  ["á é í ó ú", "Strich = langer Vokal"], ["â ê î ô û", "Dach = sehr langer Vokal (oft betont)"], ["z (Khuzdul)", "weiches s wie in «Sonne»"], ["gh", "rauer Laut hinten im Hals"]
+];
+
+// ---------- Ansicht ----------
+let UE = { tab: "woerter", von: "de", nach: "s", text: "", schrift: "tengwar", sMod: "s", rueck: false, aSpr: "q" };
+function uebersetzer() {
+  const opt = (sel, nur) => Object.entries(SPRACHEN).filter(([k]) => !nur || nur.includes(k)).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v.name}</option>`).join("");
+  const tabs = [["woerter", "Wörter"], ["schrift", "Schrift"], ["laut", "Aussprache"], ["liste", "Wörterbuch"]];
+  let inhalt = "";
+  if (UE.tab === "woerter") {
+    const r = uebersetze(UE.text, UE.von, UE.nach);
+    const ziel = TOLKIEN_SPR.includes(UE.nach) ? UE.nach : UE.von;
+    const fehlen = r.teile.filter(t => t.w && !t.treffer).length;
+    inhalt = `
+    <div class="ue-zeile"><select onchange="UE.von=this.value;ueRichtung();zeige()">${opt(UE.von)}</select>
+      <button class="ue-tausch" onclick="[UE.von,UE.nach]=[UE.nach,UE.von];UE.text=uebersetze(UE.text,UE.nach,UE.von).ergebnis.replace(/[‹›]/g,'');zeige()" title="Richtung tauschen">⇄</button>
+      <select onchange="UE.nach=this.value;ueRichtung();zeige()">${opt(UE.nach)}</select></div>
+    ${SPRACHEN[ziel].info ? `<p class="hinweis">${SPRACHEN[ziel].name}: ${SPRACHEN[ziel].info}</p>` : ""}
+    <div class="ue-box"><div class="ue-lab">Dein Text</div><textarea id="ue-ein" rows="2" placeholder="z. B. Freund, Stern, Licht …" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea></div>
+    <div class="ue-box" id="ue-aus">${ueAusgabe(r, fehlen)}</div>
+    <div class="titelzeile">Berühmte Sätze</div>
+    <div class="liste">${SAETZE.map((x, i) => `<a href="javascript:void 0" onclick="ueSatz(${i})"><span style="flex:1"><b>${esc(x.t)}</b><br><small>${esc(x.de)}</small></span><small>${SPRACHEN[x.s].name}</small></a>`).join("")}</div>`;
+  } else if (UE.tab === "schrift") {
+    const ein = UE.text || "Mellon";
+    const istT = UE.schrift === "tengwar";
+    const fertig = UE.rueck ? (istT ? tengwarLesen(ein, UE.sMod) : runenLesen(ein)) : (istT ? tengwar(ein, UE.sMod) : runen(ein));
+    inhalt = `
+    <div class="ue-zeile"><select onchange="UE.schrift=this.value;UE.rueck=false;zeige()"><option value="tengwar" ${istT ? "selected" : ""}>Tengwar (Elbenschrift)</option><option value="runen" ${!istT ? "selected" : ""}>Zwergen-Runen (wie im «Hobbit»)</option></select>
+    ${istT ? `<select onchange="UE.sMod=this.value;zeige()"><option value="s" ${UE.sMod === "s" ? "selected" : ""}>Sindarin-Art</option><option value="q" ${UE.sMod === "q" ? "selected" : ""}>Quenya-Art (auch für Deutsch)</option></select>` : ""}</div>
+    <div class="ue-zeile"><button class="knopf ${!UE.rueck ? "gold" : ""}" onclick="UE.rueck=false;UE.text='';zeige()">Unsere Schrift → ${istT ? "Tengwar" : "Runen"}</button><button class="knopf ${UE.rueck ? "gold" : ""}" onclick="UE.rueck=true;UE.text='';zeige()">${istT ? "Tengwar" : "Runen"} → unsere Schrift</button></div>
+    <div class="ue-box"><div class="ue-lab">${UE.rueck ? "Zeichen antippen" : "Dein Text (z. B. dein Name)"}</div>
+      ${UE.rueck ? `<div class="${istT ? "teng" : "rune"} ue-gross" id="ue-ein-z">${esc(UE.text) || "&nbsp;"}</div>${tastatur(istT)}` : `<textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text)}</textarea>`}</div>
+    <div class="ue-box"><div class="ue-lab">${UE.rueck ? "In unserer Schrift" : istT ? "In Tengwar" : "In Zwergen-Runen"}</div><div id="ue-aus" class="${UE.rueck ? "" : istT ? "teng" : "rune"} ue-gross">${esc(fertig)}</div></div>
+    <p class="hinweis">${istT ? (UE.sMod === "s" ? "Sindarin-Art: Der Vokal steht über dem Zeichen danach (wie am Tor von Moria)." : "Quenya-Art: Der Vokal steht über dem Zeichen davor (wie auf dem Einen Ring).") + " Schrift: Alcarin Tengwar von Toshi Omagari (freie Lizenz OFL)." : "Tolkien schrieb die Zwergen-Runen im «Hobbit» mit altenglischen Runen. Die echten Cirth aus dem «Herrn der Ringe» gibt es in keiner freien Computerschrift."}</p>`;
+  } else if (UE.tab === "laut") {
+    const ein = UE.text || "Elen síla lúmenn' omentielvo";
+    inhalt = `
+    <div class="ue-zeile"><select onchange="UE.aSpr=this.value;zeige()">${opt(UE.aSpr, TOLKIEN_SPR)}</select></div>
+    <div class="ue-box"><div class="ue-lab">Wort oder Satz in ${SPRACHEN[UE.aSpr].name}</div><textarea id="ue-ein" rows="2" oninput="UE.text=this.value;ueAktualisiere()">${esc(UE.text || ein)}</textarea></div>
+    <div class="ue-box"><div class="ue-lab">So spricht man es (betonte Silbe gross)</div><div id="ue-aus" class="ue-gross">${esc(aussprache(UE.text || ein, UE.aSpr))}</div>
+      <button class="knopf" style="margin-top:10px" onclick="vorlesen()">🔊 Vorlesen</button></div>
+    <div class="box"><h2>Regeln zur Aussprache</h2>${LAUTHINWEISE.map(([a, b]) => `<div class="ue-regel"><b>${a}</b><span>${b}</span></div>`).join("")}
+    <p class="hinweis">Die Vorlese-Stimme ist deutsch. Sie liest die Lautschrift, klingt also nur ungefähr elbisch.</p></div>`;
+  } else {
+    const nach = {}; WB.forEach(e => (nach[e.s] = nach[e.s] || []).push(e));
+    inhalt = `<p class="hinweis">${WB.length} Wörter und ${SAETZE.length} Sätze. ✓ = von Tolkien belegt, ~ = unsicher oder aus späteren Quellen.</p>
+    ${TOLKIEN_SPR.map(s => `<div class="titelzeile">${SPRACHEN[s].name} (${(nach[s] || []).length})</div>
+      <div class="ue-woerter">${(nach[s] || []).slice().sort((x, y) => x.w.localeCompare(y.w, "de")).map(e => `<div><b>${esc(e.w)}</b> <span>${esc(e.de.join(", "))}</span> <small>${e.ok ? "✓" : "~"}</small></div>`).join("")}</div>`).join("")}`;
+  }
+  return `<h1 class="kopfz serif">🗣️ Sprachen von Arda</h1>
+  <div class="ue-tabs">${tabs.map(([k, n]) => `<button class="${UE.tab === k ? "an" : ""}" onclick="UE.tab='${k}';${k === "woerter" ? "" : "UE.text='';"}zeige()">${n}</button>`).join("")}</div>${inhalt}`;
+}
+function ueAusgabe(r, fehlen) {
+  const zielName = SPRACHEN[UE.nach].name;
+  if (!UE.text.trim()) return `<div class="ue-lab">${zielName}</div><div class="leer">Schreib oben etwas hinein.</div>`;
+  const tw = TOLKIEN_SPR.includes(UE.nach) ? r.ergebnis.replace(/[‹›]/g, "") : "";
+  return `<div class="ue-lab">${zielName}</div><div class="ue-gross"><b>${esc(r.ergebnis)}</b></div>
+  ${r.satz ? `<div class="ue-wort">✓ Bekannter Satz von Tolkien${r.satz.s !== UE.nach && TOLKIEN_SPR.includes(UE.von) ? "" : ""}</div>` :
+    `<div class="ue-wort">${r.teile.filter(t => t.w).map(t => t.treffer ? `<span><b>${esc(t.treffer.aus.w)}</b> = ${esc(t.treffer.aus.de.join(", "))} ${t.treffer.aus.ok ? "✓" : "~"}</span>` : `<span class="fehlt">«${esc(t.w)}» unbekannt</span>`).join(" · ")}</div>
+    ${fehlen ? `<div class="ue-wort">‹…› = kein Wort bekannt. Tolkien hat nicht für alles ein Wort erfunden.</div>` : ""}`}
+  ${tw ? `<div class="ue-wort"><div class="teng" style="font-size:28px;margin-top:6px">${esc(tengwar(tw, UE.nach === "q" ? "q" : "s"))}</div>Aussprache: <b>${esc(aussprache(tw, UE.nach))}</b></div>` : ""}`;
+}
+// Nur das Ergebnis neu zeichnen, damit das Eingabefeld den Fokus behält
+function ueAktualisiere() {
+  const aus = document.getElementById("ue-aus"); if (!aus) return;
+  if (UE.tab === "woerter") { const r = uebersetze(UE.text, UE.von, UE.nach); aus.innerHTML = ueAusgabe(r, r.teile.filter(t => t.w && !t.treffer).length); }
+  else if (UE.tab === "schrift") aus.textContent = UE.schrift === "tengwar" ? tengwar(UE.text, UE.sMod) : runen(UE.text);
+  else if (UE.tab === "laut") aus.textContent = aussprache(UE.text, UE.aSpr);
+}
+// Eine Seite muss immer Deutsch/Englisch sein, die andere eine Tolkien-Sprache
+function ueRichtung() {
+  const t = (x) => TOLKIEN_SPR.includes(x);
+  if (t(UE.von) && t(UE.nach)) UE.nach = "de";
+  if (!t(UE.von) && !t(UE.nach)) UE.nach = "s";
+}
+function ueSatz(i) { const x = SAETZE[i]; UE.von = x.s; UE.nach = "de"; UE.text = x.t; zeige(); }
+function tastatur(istT) {
+  const tasten = istT
+    ? [...Object.entries(TW).filter(([k]) => !["rv", "sn"].includes(k)).map(([k, v]) => [chr(v), k === "rk" ? "r" : k === "kurz" ? "Träger" : k === "lang" ? "lang" : k === "z" ? "ss" : k]), ...Object.entries(TEHTA).map(([k, v]) => [chr(TW.kurz) + chr(v), k, chr(v)]), [chr(TW.kurz) + chr(DOPPEL), "doppelt", chr(DOPPEL)], [chr(TW.kurz) + chr(NASAL), "n davor", chr(NASAL)]]
+    : Object.entries(RUNEN_RUECK).map(([r, l]) => [r, l]);
+  return `<div class="ue-tasten">${tasten.map(([z, n, ein]) => `<button class="${istT ? "teng" : "rune"}" onclick="ueTaste('${ein || z}')"><span>${z}</span><small>${n}</small></button>`).join("")}
+  <button onclick="ueTaste(' ')"><span>␣</span><small>Abstand</small></button><button onclick="ueTaste('⌫')"><span>⌫</span><small>löschen</small></button></div>`;
+}
+function ueTaste(z) {
+  UE.text = z === "⌫" ? [...UE.text].slice(0, -1).join("") : UE.text + z;
+  const istT = UE.schrift === "tengwar";
+  document.getElementById("ue-ein-z").textContent = UE.text || " ";
+  document.getElementById("ue-aus").textContent = istT ? tengwarLesen(UE.text, UE.sMod) : runenLesen(UE.text);
+}
+function vorlesen() {
+  const t = document.getElementById("ue-aus")?.textContent || ""; if (!("speechSynthesis" in window) || !t) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t.toLowerCase().replace(/-/g, "")); u.lang = "de-DE"; u.rate = 0.8; speechSynthesis.speak(u);
+}

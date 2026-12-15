@@ -206,6 +206,35 @@ a.l:hover { border-bottom-color: var(--link); }
 .tasten button.leise { background: none; border: 0; font-size: 15px; color: var(--text2); }
 .faceid { margin-top: 20px; border: 1px solid var(--akzent); background: none; color: var(--akzent); border-radius: 24px; padding: 12px 22px; font-size: 16px; min-height: 48px; }
 .klein-link { margin-top: 14px; background: none; border: 0; color: var(--text2); text-decoration: underline; font-size: 14px; }
+
+/* ===== Übersetzer «Sprachen von Arda» ===== */
+@font-face { font-family: "Alcarin Tengwar"; src: url("fonts/AlcarinTengwar-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Noto Sans Runic"; src: url("fonts/NotoSansRunic.woff2") format("woff2"); font-display: swap; }
+.teng { font-family: "Alcarin Tengwar", serif; letter-spacing: 1px; }
+.rune { font-family: "Noto Sans Runic", serif; letter-spacing: 2px; }
+.ue-tabs { display: flex; gap: 6px; margin: 4px 0 14px; overflow-x: auto; }
+.ue-tabs button { flex: 1; min-width: 86px; padding: 11px 6px; border-radius: 12px; border: 1px solid var(--rand); background: var(--bg2); color: var(--text); font-size: 15px; cursor: pointer; }
+.ue-tabs button.an { background: var(--akzent); color: var(--bg, #16140f); border-color: var(--akzent); font-weight: bold; }
+.ue-zeile { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.ue-zeile select { flex: 1; min-width: 130px; padding: 11px; border-radius: 12px; border: 1px solid var(--rand); background: var(--bg2); color: var(--text); font-size: 16px; }
+.ue-tausch { font-size: 22px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--rand); background: var(--bg2); color: var(--akzent); cursor: pointer; }
+.ue-box { background: var(--seite); color: var(--seite-text); border: 1px solid var(--seite-rand); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.ue-box textarea { width: 100%; box-sizing: border-box; border: 0; background: transparent; color: var(--seite-text); font-size: 18px; resize: vertical; outline: none; font-family: inherit; }
+.ue-lab { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--seite-text2); margin-bottom: 6px; }
+.ue-gross { font-size: 22px; line-height: 1.5; word-wrap: break-word; min-height: 30px; }
+.ue-gross.teng, .ue-gross.rune { font-size: 34px; }
+.ue-wort { font-size: 14px; color: var(--seite-text2); border-top: 1px dashed var(--seite-rand); margin-top: 8px; padding-top: 8px; line-height: 1.6; }
+.ue-wort b { color: var(--seite-text); }
+.ue-wort .fehlt { color: #a3402c; }
+.ue-regel { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--rand); font-size: 15px; }
+.ue-regel b { min-width: 90px; color: var(--akzent); }
+.ue-woerter { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; margin-bottom: 14px; font-size: 15px; }
+.ue-woerter div { padding: 5px 0; border-bottom: 1px solid var(--rand); }
+.ue-woerter b { color: var(--akzent); } .ue-woerter span { color: var(--text); } .ue-woerter small { color: var(--text2); }
+.ue-tasten { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 10px; }
+.ue-tasten button { padding: 6px 2px; border-radius: 10px; border: 1px solid var(--seite-rand); background: var(--seite-box); color: var(--seite-text); cursor: pointer; }
+.ue-tasten button span { display: block; font-size: 26px; line-height: 1.2; }
+.ue-tasten button small { display: block; font-family: system-ui, sans-serif; font-size: 11px; color: var(--seite-text2); letter-spacing: 0; }
 </style>
 </head>
 <body>
@@ -226,6 +255,7 @@ a.l:hover { border-bottom-color: var(--link); }
   <a href="#/zeit" data-r="zeit"><span>⏳</span>Zeitleiste</a>
   <a href="#/baum" data-r="baum"><span>🌳</span>Stammbaum</a>
   <a href="#/karte" data-r="karte"><span>🗺️</span>Karte</a>
+  <a href="#/sprachen" data-r="sprachen"><span>🗣️</span>Übersetzer</a>
   <a href="#/merk" data-r="merk"><span>⭐</span>Merkliste</a>
 </nav>
 
@@ -233,9 +263,10 @@ a.l:hover { border-bottom-color: var(--link); }
 <script src="data-mehr.js"></script>
 <script src="data-figuren.js"></script>
 <script src="data-welt.js"></script>
+<script src="sprachen.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "0.4";
+const VERSION = "0.5";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -420,7 +451,7 @@ setzeStil(lade("stil", "A"));
 function baueMenue(route) {
   const eintr = [["", "🏠 Start"]];
   Object.entries(ARTEN).forEach(([k, a]) => eintr.push(["art/" + k, a.sym + " " + a.name]));
-  eintr.push(["-"], ["zeit", "⏳ Zeitleiste"], ["baum", "🌳 Stammbäume"], ["karte", "🗺️ Karte"], ["merk", "⭐ Merkliste"], ["-"], ["einst", "⚙️ Einstellungen"]);
+  eintr.push(["-"], ["zeit", "⏳ Zeitleiste"], ["baum", "🌳 Stammbäume"], ["karte", "🗺️ Karte"], ["sprachen", "🗣️ Übersetzer"], ["merk", "⭐ Merkliste"], ["-"], ["einst", "⚙️ Einstellungen"]);
   $("#seitenmenue").innerHTML = eintr.map(([r, t]) => r === "-" ? "<hr>" : `<a href="#/${r}" class="${route === r ? "an" : ""}">${t}</a>`).join("");
   document.querySelectorAll("#unten a").forEach(a => a.classList.toggle("an", a.dataset.r === route.split("/")[0]));
 }
@@ -438,6 +469,7 @@ function zeige() {
   else if (teil === "baum") inhalt.innerHTML = stammbaum(wert || STAMMBAEUME[0].id);
   else if (teil === "karte") inhalt.innerHTML = karte();
   else if (teil === "merk") inhalt.innerHTML = merkliste();
+  else if (teil === "sprachen") inhalt.innerHTML = uebersetzer();
   else if (teil === "einst") inhalt.innerHTML = einstellungen();
   else { inhalt.innerHTML = start(); route = ""; }
   if (teil === "s") route = "art/" + (NACH_ID[wert]?.art || "");
