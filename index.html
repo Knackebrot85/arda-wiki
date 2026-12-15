@@ -370,6 +370,21 @@ a.l.blk { display: block; padding: 4px 0; }
 .fk.luecke-k { background: transparent; border-style: dotted; font-style: italic; }
 .fk.hl { outline: 3px solid #d9a521; box-shadow: 0 0 0 6px rgba(217,165,33,.25); }
 .fk.ohne .fk-n span { font-weight: 700; }
+/* Wappen (ab 2.7) */
+.wappen-svg { width: 30px; height: 36px; display: block; }
+.wappen-svg.wgross { width: 96px; height: 115px; flex: none; filter: drop-shadow(0 3px 5px rgba(0,0,0,.25)); }
+.fk-wappen { display: flex; justify-content: center; margin-bottom: 4px; }
+.fk-weiter { display: block; margin-top: 6px; font-size: .74em; font-weight: 700; color: var(--akzent); text-decoration: none; border-top: 1px dashed rgba(184,134,43,.6); padding-top: 4px; }
+.wappen-kasten { display: flex; gap: 16px; align-items: flex-start; margin: 10px 0 16px; padding: 14px; border-radius: 14px; background: rgba(184,134,43,.10); border: 1px solid rgba(184,134,43,.45); }
+.wappen-kasten p { margin: 6px 0; line-height: 1.45; }
+.wappen-kasten.klein { margin: 4px 0 10px; }
+.wappen-link { color: var(--akzent); font-weight: 700; text-decoration: none; }
+.wq { display: inline-block; font-size: .78em; padding: 2px 8px; border-radius: 99px; margin-left: 4px; vertical-align: middle; }
+.wq.buch { background: rgba(80,170,95,.22); } .wq.eigen { background: rgba(227,189,92,.22); }
+.wappen-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.wappen-karte { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 14px 8px; border-radius: 14px; background: rgba(184,134,43,.08); border: 1px solid rgba(184,134,43,.35); color: inherit; text-decoration: none; }
+.wappen-karte .wq { margin: 0; }
+@media (max-width: 600px) { .wappen-kasten { flex-direction: column; align-items: center; text-align: center; } }
 </style>
 </head>
 <body>
@@ -404,13 +419,15 @@ a.l.blk { display: block; padding: 4px 0; }
 <script src="data-ausfuehrlich-4.js"></script>
 <script src="data-korrektur.js"></script>
 <script src="stammbaeume.js"></script>
+<script src="wappen.js"></script>
+<script src="stammbaeume-menschen.js"></script>
 <script src="familie.js"></script>
 <script src="sprachen.js"></script>
 <script src="qrcode.js"></script>
 <script src="galerie.js"></script>
 <script>
 // ===== Version (bei jeder Änderung erhöhen, auch in sw.js) =====
-const VERSION = "2.3";
+const VERSION = "2.7";
 
 // ===== Hilfsfunktionen =====
 const $ = (s) => document.querySelector(s);
@@ -893,6 +910,7 @@ function zeige() {
   else if (teil === "verbinden") { inhalt.innerHTML = Sperre.verbindenSeite(); route = "einst"; }
   else if (teil.startsWith("verbinden=")) return;
   else if (teil === "mehr") inhalt.innerHTML = mehrSeite();
+  else if (teil === "wappen") { inhalt.innerHTML = wappenSeite(); route = "baum"; }
   else if (teil === "zufall") { const z = SEITEN[Math.floor(Math.random() * SEITEN.length)]; location.replace("#/s/" + z.id); return; }
   else if (teil === "") { inhalt.innerHTML = start(); route = ""; }
   else { inhalt.innerHTML = nichtGefunden(wert || teil); route = "weg"; }
@@ -981,6 +999,7 @@ function seite(s) {
     `<div class="nur-handy">${KLAPP("steck", "📋 Steckbrief", info)}</div>`,
     KLAPP("fam", "👪 Familie", fam.trim() ? fam : ""),
     KLAPP("fbaum", "🌳 Stammbaum (Vorfahren und Nachkommen)", famBaum(s)),
+    KLAPP("wappen", "🛡️ Wappen", typeof wappenFuerSeite === "function" ? wappenFuerSeite(s) : ""),
     KLAPP("zeit", "⏳ In der Zeitleiste", ev.map(e => `<p class="ev">${e.jahr ? `<span class="jahr">${e.jahr}${e.za ? " " + ZEITALTER.find(z => z.id === e.za).kurz : ""}</span> ` : ""}${esc(e.text)}</p>`).join("")),
     KLAPP("erw", `🔗 Wird erwähnt in (${zurueck.length})`, zurueck.map(x => `<a class="l blk" href="#/s/${x.id}">${ARTEN[x.art].sym} ${x.titel}</a>`).join("")),
     KLAPP("mehr", "📚 Mehr lesen", mehrLesen(s).replace(/^<div class="abschnitt"><b>📚 Mehr lesen<\/b>/, "").replace(/<\/div>$/, "").replace(/class="l"/g, 'class="l blk"'))
@@ -1032,26 +1051,31 @@ function stammbaum(id) {
   // Eine Person (oder ein Volk) als Karte mit Linien zu den Kindern zeichnen
   const knoten = (p) => {
     const unter = p.kinder ? `<ul>${p.kinder.map(knoten).join("")}</ul>` : "";
-    if (p.luecke) return `<li><div class="fk luecke-k"><div class="fk-n">⋮ ${esc(p.name)}</div><div class="fk-v">mehrere Generationen</div></div>${unter}</li>`;
+    // Verweis auf einen anderen Stammbaum, in dem die Linie weitergeht
+    const zb = p.weiter && STAMMBAEUME.find(x => x.id === p.weiter && x.id !== b.id);
+    const weiter = zb ? `<a class="fk-weiter" href="#/baum/${zb.id}" title="Weiter im Stammbaum ${esc(zb.titel)}">➜ ${esc(zb.titel)}</a>` : "";
+    const wap = p.wappen && typeof wappenSvg === "function" ? `<span class="fk-wappen">${wappenSvg(p.wappen)}</span>` : "";
+    if (p.luecke) return `<li><div class="fk luecke-k"><div class="fk-n">⋮ ${esc(p.name)}</div><div class="fk-v">${p.notiz ? esc(p.notiz) : "mehrere Generationen"}</div>${weiter}</div>${unter}</li>`;
     // Namen ohne ref automatisch mit gleichnamiger Seite verbinden
     if (!p.ref) { const t = SEITEN.find(x => ["person", "film_figur", "wesen", "volk"].includes(x.art) && x.titel.replace(/\s*\(.*\)/, "") === p.name); if (t) p.ref = t.id; }
     const ref = p.ref && NACH_ID[p.ref] ? p.ref : "";
     const name = ref ? `<a href="#/s/${ref}">${esc(p.name)}</a>` : `<span>${esc(p.name)}</span>`;
     const hl = BAUM_HL && (p.ref === BAUM_HL || (NACH_ID[BAUM_HL] && p.name.split(/,| und /).map(x => x.trim()).includes(NACH_ID[BAUM_HL].titel)));
-    return `<li><div class="fk ${ref ? "" : "ohne"} ${hl ? "hl" : ""}" ${hl ? 'id="baum-hl"' : ""}><div class="fk-n">${name}</div>${p.notiz ? `<div class="fk-v">${esc(p.notiz)}</div>` : ""}${p.partner ? `<div class="fk-p">♡ ${esc(p.partner)}</div>` : ""}</div>${unter}</li>`;
+    return `<li><div class="fk ${ref ? "" : "ohne"} ${hl ? "hl" : ""}" ${hl ? 'id="baum-hl"' : ""}>${wap}<div class="fk-n">${name}</div>${p.notiz ? `<div class="fk-v">${esc(p.notiz)}</div>` : ""}${p.partner ? `<div class="fk-p">♡ ${esc(p.partner)}</div>` : ""}${weiter}</div>${unter}</li>`;
   };
   const knopf = (x) => `<button class="${x.id === b.id ? "an" : ""}" onclick="location.hash='#/baum/${x.id}'">${esc(x.titel.replace(/\s*\((Elben|Menschen|Zwerge|Hobbits|Orks|Noldor|Edain|Düsterwald|Doriath)\)$/, ""))}</button>`;
   const fam = STAMMBAEUME.filter(x => x.gruppe !== "volk"); const vol = STAMMBAEUME.filter(x => x.gruppe === "volk");
   const gruppen = VOLK_REIHE.map(v => [v, fam.filter(x => x.volk === v)]).filter(([, l]) => l.length);
   const zoom = lade("baumZoom", innerWidth < 600 ? .7 : 1);
   return `<h1 class="kopfz serif">🌳 Stammbäume</h1>
-  <p class="hinweis">Familien und Herkunft der Völker. Karten mit Rand antippen öffnet die Seite. ♡ = Partner/in, ⋮ = mehrere Generationen dazwischen.</p>
+  <p class="hinweis">Familien und Herkunft der Völker. Karten mit Rand antippen öffnet die Seite. ♡ = Partner/in, ⋮ = mehrere Generationen dazwischen, ➜ = die Linie geht in einem anderen Stammbaum weiter.</p>
   <div class="baum-wahl"><select onchange="location.hash='#/baum/'+this.value" aria-label="Stammbaum wählen">
     <optgroup label="🧬 Völker und Arten">${vol.map(x => `<option value="${x.id}" ${x.id === b.id ? "selected" : ""}>${esc(x.titel)}</option>`).join("")}</optgroup>
     ${gruppen.map(([v, l]) => `<optgroup label="👪 Familien der ${v}">${l.map(x => `<option value="${x.id}" ${x.id === b.id ? "selected" : ""}>${esc(x.titel)}</option>`).join("")}</optgroup>`).join("")}
   </select></div>
   <div class="baum-kopf"><h2 class="serif">${esc(b.titel)}</h2>
     <div class="baum-zoom"><button class="fb-btn" onclick="speichere('baumZoom',Math.max(.5,${zoom}-.15));zeige()" aria-label="kleiner">－</button><span>${Math.round(zoom * 100)} %</span><button class="fb-btn" onclick="speichere('baumZoom',Math.min(1.3,${zoom}+.15));zeige()" aria-label="grösser">＋</button></div></div>
+  ${b.wappen && typeof wappenKasten === "function" ? wappenKasten(b.wappen) : ""}
   <div class="ob-wrap gross"><div class="ob-innen" style="zoom:${zoom}"><ul class="ob">${knoten(b.wurzel)}</ul></div></div>`;
 }
 
@@ -1080,6 +1104,7 @@ function mehrSeite() {
     ${k("#/zufall", "🎲", "Zufallsseite", "Überrasch mich")}
     ${k("#/karte", "🗺️", "Karte", "in Arbeit")}
     ${k("#/s/quellen", "📚", "Quellen", "Wikis und Bücher")}
+    ${k("#/wappen", "🛡️", "Wappen", WAPPEN.length + " Häuser")}
   </div>
   <div class="titelzeile">Alle Bereiche</div>
   <div class="raster">${Object.entries(ARTEN).map(([a, x]) => k("#/art/" + a, x.sym, x.name, SEITEN.filter(s => s.art === a).length + " Seiten")).join("")}</div>
